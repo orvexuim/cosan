@@ -55,14 +55,15 @@ describe('CartService Unit Tests', () => {
 
       mockPrisma.product.findUnique.mockSetValue(p);
       mockPrisma.productVariant.findFirst.mockSetValue(variant);
-      mockPrisma.cart.findUnique.mockSetValue(cart);
       mockPrisma.cartItem.create.mockSetValue({});
 
       const finalCart = mockCart({
         items: [mockCartItem({ productId: p.id, productVariantId: variant.id, quantity: 2 })]
       });
-      // Second findUnique mock sequence via helper or setting value again
-      mockPrisma.cart.findUnique.mockImplementation(() => Promise.resolve(finalCart));
+      // addItem calls getCart twice: first (empty) cart, then the final cart.
+      mockPrisma.cart.findUnique
+        .mockImplementationOnce(() => Promise.resolve(cart))
+        .mockImplementationOnce(() => Promise.resolve(finalCart));
 
       const result = await cartService.addItem('user-123', p.id, variant.id, 2);
 

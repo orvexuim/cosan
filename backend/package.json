@@ -6,13 +6,18 @@
   "main": "src/app.js",
   "scripts": {
     "start": "node src/app.js",
+    "start:prod": "cross-env NODE_ENV=production node src/app.js",
     "dev": "nodemon src/app.js",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
-    "test": "cross-env NODE_ENV=test jest",
-    "test:watch": "cross-env NODE_ENV=test jest --watch",
-    "swagger": "node src/utils/swagger.js"
+    "migrate": "node scripts/migrate.js",
+    "seed": "node scripts/seed.js",
+    "healthcheck": "curl --fail http://localhost:5000/api/health || exit 1",
+    "test": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest",
+    "test:watch": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest --watch",
+    "swagger": "node src/utils/swagger.js",
+    "test:coverage": "cross-env NODE_ENV=test NODE_OPTIONS=--experimental-vm-modules jest --coverage"
   },
   "dependencies": {
     "@paypal/checkout-server-sdk": "^1.0.3",
@@ -41,7 +46,6 @@
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.0",
     "uuid": "^9.0.1",
-    "win-node-env": "^0.6.1",
     "winston": "^3.13.0",
     "xss-clean": "^0.1.4",
     "zod": "^3.23.8"

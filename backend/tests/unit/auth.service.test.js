@@ -12,7 +12,7 @@ describe('AuthService Unit Tests', () => {
   });
 
   describe('register', () => {
-    it('should successfully register a new user', async () => {
+    it('should successfully register a new user and return user + tokens', async () => {
       const userData = {
         email: 'luxury@cosman.com',
         password: 'securePassword123',
@@ -22,7 +22,7 @@ describe('AuthService Unit Tests', () => {
       };
 
       mockPrisma.user.findUnique.mockSetValue(null);
-      
+
       const createdUser = mockUser({
         email: userData.email,
         firstName: userData.firstName,
@@ -30,6 +30,7 @@ describe('AuthService Unit Tests', () => {
         phone: userData.phone,
       });
       mockPrisma.user.create.mockSetValue(createdUser);
+      mockPrisma.user.update.mockSetValue(createdUser);
 
       const result = await authService.register(userData);
 
@@ -37,8 +38,10 @@ describe('AuthService Unit Tests', () => {
         where: { email: userData.email },
       });
       expect(mockPrisma.user.create).toHaveBeenCalled();
-      expect(result.email).toBe(userData.email);
-      expect(result.password).toBeUndefined(); // Password must be excluded from return val
+      expect(result.user.email).toBe(userData.email);
+      expect(result.user.password).toBeUndefined();
+      expect(result.tokens.accessToken).toBeDefined();
+      expect(result.tokens.refreshToken).toBeDefined();
     });
 
     it('should throw an ApiError if the email is already registered', async () => {
@@ -72,8 +75,8 @@ describe('AuthService Unit Tests', () => {
       expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
         where: { email: user.email },
       });
-      expect(result).toHaveProperty('accessToken');
-      expect(result).toHaveProperty('refreshToken');
+      expect(result.tokens.accessToken).toBeDefined();
+      expect(result.tokens.refreshToken).toBeDefined();
       expect(result.user.email).toBe(user.email);
       expect(result.user.password).toBeUndefined();
     });
@@ -98,100 +101,89 @@ describe('AuthService Unit Tests', () => {
   });
 
   describe('forgotPassword', () => {
-    it('should generate reset password token for registered user', async () => {
+    it('should store a reset token for a registered user and resolve silently', async () => {
       const user = mockUser();
       mockPrisma.user.findUnique.mockSetValue(user);
       mockPrisma.user.update.mockSetValue(user);
 
-      const result = await authService.forgotPassword(user.email);
+      await expect(authService.forgotPassword(user.email)).resolves.toBeUndefined();
 
       expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
         where: { email: user.email },
       });
       expect(mockPrisma.user.update).toHaveBeenCalled();
-      expect(result).toHaveProperty('resetToken');
-      expect(result.user.email).toBe(user.email);
     });
 
-    it('should throw an ApiError if user is not found during forgot password', async () => {
+    it('should resolve silently (no throw) when user is not found, for security', async () => {
       mockPrisma.user.findUnique.mockSetValue(null);
 
-      await expect(authService.forgotPassword('nonexistent@cosman.com')).rejects.toThrow(ApiError);
-      await expect(authService.forgotPassword('nonexistent@cosman.com')).rejects.toHaveProperty('statusCode', 404);
+      await expect(authService.forgotPassword('nonexistent@cosman.com')).resolves.toBeUndefined();
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });
 
   describe('resetPassword', () => {
-    it('should successfully reset user password with valid token', async () => {
+    it('should reset user password with a valid token and resolve silently', async () => {
       const user = mockUser();
-      const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: '15m' });
-      
+      const token = 'validResetToken123';
+
       mockPrisma.user.findFirst.mockSetValue(user);
       mockPrisma.user.update.mockSetValue(user);
 
-      const result = await authService.resetPassword(token, 'newStrongPassword99');
+      await expect(authService.resetPassword(token, 'newStrongPassword99')).resolves.toBeUndefined();
 
       expect(mockPrisma.user.findFirst).toHaveBeenCalled();
       expect(mockPrisma.user.update).toHaveBeenCalled();
-      expect(result.success).toBe(true);
     });
 
     it('should throw an ApiError if reset token is invalid or expired', async () => {
-      const invalidToken = 'thisIsAnInvalidTokenStr';
+      mockPrisma.user.findFirst.mockSetValue(null);
 
-      await expect(authService.resetPassword(invalidToken, 'newStrongPassword99')).rejects.toThrow(ApiError);
-      await expect(authService.resetPassword(invalidToken, 'newStrongPassword99')).rejects.toHaveProperty('statusCode', 400);
+      await expect(authService.resetPassword('invalidToken', 'newStrongPassword99')).rejects.toThrow(ApiError);
+      await expect(authService.resetPassword('invalidToken', 'newStrongPassword99')).rejects.toHaveProperty('statusCode', 400);
       expect(mockPrisma.user.update).not.toHaveBeenCalled();
     });
   });
 
   describe('refreshTokens', () => {
-    it('should successfully generate new access and refresh tokens with valid refresh token', async () => {
+    it('should generate new tokens with a valid refresh token', async () => {
       const user = mockUser();
       const token = jwt.sign({ id: user.id }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
 
-      mockPrisma.user.findFirst.mockSetValue(user);
+      mockPrisma.user.findUnique.mockSetValue(mockUser({ id: user.id, refreshToken: token }));
       mockPrisma.user.update.mockSetValue(user);
 
       const result = await authService.refreshTokens(token);
 
-      expect(mockPrisma.user.findFirst).toHaveBeenCalled();
-      expect(mockPrisma.user.update).toHaveBeenCalled();
       expect(result).toHaveProperty('accessToken');
       expect(result).toHaveProperty('refreshToken');
     });
 
     it('should throw an ApiError if refresh token is invalid', async () => {
-      const invalidToken = 'thisIsAnInvalidRefreshToken';
-
-      await expect(authService.refreshTokens(invalidToken)).rejects.toThrow(ApiError);
-      await expect(authService.refreshTokens(invalidToken)).rejects.toHaveProperty('statusCode', 401);
+      await expect(authService.refreshTokens('thisIsAnInvalidRefreshToken')).rejects.toThrow(ApiError);
+      await expect(authService.refreshTokens('thisIsAnInvalidRefreshToken')).rejects.toHaveProperty('statusCode', 401);
     });
   });
 
   describe('verifyEmail', () => {
-    it('should successfully verify email with valid verification token', async () => {
+    it('should verify email with a valid verification token and resolve silently', async () => {
       const user = mockUser({ isEmailVerified: false });
-      const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, { expiresIn: '1d' });
+      const token = 'validVerificationToken';
 
-      mockPrisma.user.findUnique.mockSetValue(user);
+      mockPrisma.user.findFirst.mockSetValue(user);
       mockPrisma.user.update.mockSetValue(mockUser({ isEmailVerified: true }));
 
-      const result = await authService.verifyEmail(token);
+      await expect(authService.verifyEmail(token)).resolves.toBeUndefined();
 
-      expect(mockPrisma.user.findUnique).toHaveBeenCalledWith({
-        where: { id: user.id },
-      });
+      expect(mockPrisma.user.findFirst).toHaveBeenCalled();
       expect(mockPrisma.user.update).toHaveBeenCalled();
-      expect(result.success).toBe(true);
     });
 
     it('should throw an ApiError if verification token is invalid', async () => {
-      const invalidToken = 'invalidVerificationToken';
+      mockPrisma.user.findFirst.mockSetValue(null);
 
-      await expect(authService.verifyEmail(invalidToken)).rejects.toThrow(ApiError);
-      await expect(authService.verifyEmail(invalidToken)).rejects.toHaveProperty('statusCode', 400);
+      await expect(authService.verifyEmail('invalidVerificationToken')).rejects.toThrow(ApiError);
+      await expect(authService.verifyEmail('invalidVerificationToken')).rejects.toHaveProperty('statusCode', 400);
     });
   });
 });

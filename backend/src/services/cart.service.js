@@ -159,4 +159,5 @@ export class CartService {
   }
 }
 
-export default new CartService();
+export const cartService = new CartService();
+export default cartService;

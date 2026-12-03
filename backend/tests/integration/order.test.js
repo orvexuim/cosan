@@ -1,35 +1,37 @@
+import request from 'supertest';
 import { describe, it, expect } from '@jest/globals';
+import jwt from 'jsonwebtoken';
+import app from '../helpers/app-test.js';
 
-describe('Order Integration Tests', () => {
+const tokenFor = (role) =>
+  jwt.sign({ id: 'user-123', role }, process.env.JWT_SECRET, { expiresIn: '1h' });
+
+describe('Order Integration Tests (authorization)', () => {
   describe('POST /api/orders', () => {
-    it('should create order successfully', () => {
-      expect(true).toBe(true);
-    });
-
-    it('should return 400 for empty items', () => {
-      expect(true).toBe(true);
+    it('should return 401 without a token', async () => {
+      const res = await request(app).post('/api/orders').send({ items: [] });
+      expect(res.status).toBe(401);
     });
   });
 
-  describe('GET /api/orders', () => {
-    it('should return user orders', () => {
-      expect(true).toBe(true);
-    });
-  });
-
-  describe('GET /api/orders/:id', () => {
-    it('should return order detail', () => {
-      expect(true).toBe(true);
+  describe('GET /api/orders/all (admin only)', () => {
+    it('should return 401 without a token', async () => {
+      const res = await request(app).get('/api/orders/all');
+      expect(res.status).toBe(401);
     });
 
-    it('should return 403 for other user order', () => {
-      expect(true).toBe(true);
+    it('should return 403 for a non-admin user', async () => {
+      const res = await request(app)
+        .get('/api/orders/all')
+        .set('Authorization', `Bearer ${tokenFor('CUSTOMER')}`);
+      expect(res.status).toBe(403);
     });
-  });
 
-  describe('PUT /api/orders/:id/cancel', () => {
-    it('should cancel order', () => {
-      expect(true).toBe(true);
+    it('should return 200 for an admin', async () => {
+      const res = await request(app)
+        .get('/api/orders/all')
+        .set('Authorization', `Bearer ${tokenFor('ADMIN')}`);
+      expect(res.status).toBe(200);
     });
   });
 });

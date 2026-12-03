@@ -1,0 +1,58 @@
+# Stage 1: Build & Generate
+FROM node:20-alpine AS builder
+
+WORKDIR /usr/src/app
+
+# Copy dependency definition files
+COPY package*.json ./
+
+# Install all dependencies including devDependencies for build/prisma steps
+RUN npm ci
+
+# Copy the rest of the application files
+COPY . .
+
+# Generate Prisma Client
+RUN npx prisma generate
+
+# Build step (if any, e.g. compiling TS or bundling)
+# (Since the codebase is ES Modules, we don't have a compilation build step, but we run the prisma steps)
+
+# Stage 2: Production Runner
+FROM node:20-alpine AS runner
+
+WORKDIR /usr/src/app
+
+# Set production environment
+ENV NODE_ENV=production
+
+# Copy package files
+COPY package*.json ./
+
+# Install only production dependencies
+RUN npm ci --only=production
+
+# Copy generated prisma client and schema from builder stage
+COPY --from=builder /usr/src/app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /usr/src/app/node_modules/@prisma/client ./node_modules/@prisma/client
+COPY --from=builder /usr/src/app/prisma ./prisma
+
+# Copy source code and config files
+COPY --from=builder /usr/src/app/src ./src
+
+# Create a non-root system user and change ownership of the application directory
+RUN addgroup -S node-group && adduser -S node-user -G node-group \
+    && chown -R node-user:node-group /usr/src/app
+
+# Switch to the non-root user
+USER node-user
+
+# Expose port
+EXPOSE 5000
+
+# Health check using wget
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:5000/api/health || exit 1
+
+# Run migrations and start application
+CMD npx prisma migrate deploy && node src/app.js

@@ -1,10 +1,10 @@
 import express from 'express';
 import cookieParser from 'cookie-parser';
-import authService from '../services/auth.service.js';
-import productService from '../services/product.service.js';
-import orderService from '../services/order.service.js';
-import errorHandler from '../middlewares/errorHandler.js';
-import { requireAuth, requireAdmin } from '../middlewares/auth.js';
+import authService from '../../src/services/auth.service.js';
+import productService from '../../src/services/product.service.js';
+import orderService from '../../src/services/order.service.js';
+import errorHandler from '../../src/middlewares/errorHandler.js';
+import { requireAuth, requireAdmin } from '../../src/middlewares/auth.js';
 
 const app = express();
 app.use(express.json());
@@ -23,9 +23,9 @@ app.post('/api/auth/register', async (req, res, next) => {
 app.post('/api/auth/login', async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    const { user, accessToken, refreshToken } = await authService.login(email, password);
-    res.cookie('refreshToken', refreshToken, { httpOnly: true });
-    res.status(200).json({ success: true, data: { user, accessToken } });
+    const { user, tokens } = await authService.login(email, password);
+    res.cookie('refreshToken', tokens.refreshToken, { httpOnly: true });
+    res.status(200).json({ success: true, data: { user, accessToken: tokens.accessToken } });
   } catch (err) {
     next(err);
   }
@@ -34,8 +34,8 @@ app.post('/api/auth/login', async (req, res, next) => {
 app.post('/api/auth/forgot-password', async (req, res, next) => {
   try {
     const { email } = req.body;
-    const { resetToken } = await authService.forgotPassword(email);
-    res.status(200).json({ success: true, message: 'Password reset link sent', token: resetToken });
+    await authService.forgotPassword(email);
+    res.status(200).json({ success: true, message: 'If the account exists, a reset link has been sent' });
   } catch (err) {
     next(err);
   }

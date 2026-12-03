@@ -1,22 +1,21 @@
 import { jest } from '@jest/globals';
 
-class ChainableMockQuery {
-  constructor(resolvedValue = null) {
-    this._resolvedValue = resolvedValue;
-  }
-
-  setResolvedValue(value) {
-    this._resolvedValue = value;
-    return this;
-  }
-
-  include(arg) { return this; }
-  select(arg) { return this; }
-  where(arg) { return this; }
-  orderBy(arg) { return this; }
-  take(arg) { return this; }
-  skip(arg) { return this; }
-}
+// Build a default chainable implementation for a delegate method.
+// Returns a Promise resolving to the stored mock value (or null), with
+// chainable helpers attached so Prisma-style chaining works.
+const buildDefaultImpl = (delegate, key) => {
+  return function defaultImpl() {
+    const val = delegate[key]._mockValue;
+    const promise = Promise.resolve(val !== undefined ? val : null);
+    promise.include = function () { return this; };
+    promise.select = function () { return this; };
+    promise.where = function () { return this; };
+    promise.orderBy = function () { return this; };
+    promise.take = function () { return this; };
+    promise.skip = function () { return this; };
+    return promise;
+  };
+};
 
 const createMockDelegate = () => {
   const delegate = {
@@ -33,68 +32,68 @@ const createMockDelegate = () => {
     upsert: jest.fn(),
   };
 
-  // Helper to make each method chainable or return mock values easily
-  Object.keys(delegate).forEach(key => {
-    delegate[key].mockImplementation(() => {
-      const query = new ChainableMockQuery();
-      // Allow custom setups to override, or default to a promise resolving to undefined/null
-      const promise = Promise.resolve(delegate[key]._mockValue !== undefined ? delegate[key]._mockValue : null);
-      
-      // Inject chainable helper functions onto the promise object
-      promise.include = function() { return this; };
-      promise.select = function() { return this; };
-      promise.where = function() { return this; };
-      promise.orderBy = function() { return this; };
-      promise.take = function() { return this; };
-      promise.skip = function() { return this; };
-      
-      return promise;
-    });
-    
-    // Custom helper to quickly set return values
+  Object.keys(delegate).forEach((key) => {
+    delegate[key].__defaultImpl = buildDefaultImpl(delegate, key);
+    delegate[key].mockImplementation(delegate[key].__defaultImpl);
+
     delegate[key].mockSetValue = (val) => {
       delegate[key]._mockValue = val;
       delegate[key].mockImplementation(() => {
         const promise = Promise.resolve(val);
-        promise.include = function() { return this; };
-        promise.select = function() { return this; };
-        promise.where = function() { return this; };
-        promise.orderBy = function() { return this; };
-        promise.take = function() { return this; };
-        promise.skip = function() { return this; };
+        promise.include = function () { return this; };
+        promise.select = function () { return this; };
+        promise.where = function () { return this; };
+        promise.orderBy = function () { return this; };
+        promise.take = function () { return this; };
+        promise.skip = function () { return this; };
         return promise;
       });
     };
-  };
+  });
 
   return delegate;
 };
 
+const delegates = [
+  'user', 'address', 'category', 'collection', 'product', 'productCollection',
+  'productVariant', 'cart', 'cartItem', 'wishlist', 'order', 'orderItem',
+  'review', 'coupon', 'notification',
+];
+
 export const mockPrisma = {
-  user: createMockDelegate(),
-  address: createMockDelegate(),
-  category: createMockDelegate(),
-  collection: createMockDelegate(),
-  product: createMockDelegate(),
-  productCollection: createMockDelegate(),
-  productVariant: createMockDelegate(),
-  cart: createMockDelegate(),
-  cartItem: createMockDelegate(),
-  wishlist: createMockDelegate(),
-  order: createMockDelegate(),
-  orderItem: createMockDelegate(),
-  review: createMockDelegate(),
-  coupon: createMockDelegate(),
-  notification: createMockDelegate(),
   $transaction: jest.fn(async (cb) => {
-    if (typeof cb === 'function') {
-      return cb(mockPrisma);
-    }
+    if (typeof cb === 'function') return cb(mockPrisma);
     return cb;
   }),
+  $on: jest.fn(),
   $queryRaw: jest.fn().mockResolvedValue([]),
   $connect: jest.fn().mockResolvedValue(),
   $disconnect: jest.fn().mockResolvedValue(),
+};
+
+delegates.forEach((name) => {
+  mockPrisma[name] = createMockDelegate();
+});
+
+// Reset every delegate method back to its default (null-resolving) impl and
+// clear any lingering mock values so values never leak between tests.
+export const resetMockValues = () => {
+  delegates.forEach((name) => {
+    const delegate = mockPrisma[name];
+    Object.keys(delegate).forEach((key) => {
+      const fn = delegate[key];
+      if (typeof fn === 'function' && fn.__defaultImpl) {
+        delete fn._mockValue;
+        fn.mockReset();
+        fn.mockImplementation(fn.__defaultImpl);
+      }
+    });
+  });
+  mockPrisma.$transaction.mockReset();
+  mockPrisma.$transaction.mockImplementation(async (cb) => {
+    if (typeof cb === 'function') return cb(mockPrisma);
+    return cb;
+  });
 };
 
 export default mockPrisma;

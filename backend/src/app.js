@@ -17,6 +17,7 @@ import router from './routes/index.js';
 import { notFound } from './middlewares/notFound.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { startCronJobs } from './jobs/cronJobs.js';
+import { requestLogger } from './middleware/requestLogger.js';
 
 const app = express();
 
@@ -39,21 +40,18 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 // Parse cookie headers
 app.use(cookieParser());
 
+// Request logging (using custom Winston production logger)
+app.use(requestLogger);
+
 // Data sanitization against NoSQL query injection
 app.use(mongoSanitize());
 
 // Data sanitization against XSS
 app.use(xss());
 
-// Request logging
+// Development-only extra terminal logging
 if (config.app.env === 'development') {
   app.use(morgan('dev'));
-} else {
-  app.use(morgan('combined', {
-    stream: {
-      write: (message) => logger.info(message.trim()),
-    },
-  }));
 }
 
 // Rate Limiting
@@ -62,7 +60,7 @@ app.use('/api', apiLimiter);
 // Swagger Documentation Route
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
-// Health Check Endpoint
+// Health Check Endpoint (Direct fallback or custom route)
 app.get('/api/health', async (req, res) => {
   res.status(200).json({
     status: 'UP',

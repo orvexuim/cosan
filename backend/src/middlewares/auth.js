@@ -23,3 +23,15 @@ export const requireAdmin = (req, res, next) => {
   }
   next();
 };
+
+// Aliases used by the route layer.
+// `authenticate` verifies the access token; `authorize(...roles)` is a
+// role-based guard factory (e.g. authorize('ADMIN')).
+export const authenticate = requireAuth;
+
+export const authorize = (...roles) => (req, res, next) => {
+  if (!req.user || !roles.includes(req.user.role)) {
+    return next(new ApiError(403, 'Forbidden: Insufficient permissions'));
+  }
+  return next();
+};

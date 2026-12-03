@@ -40,7 +40,8 @@ export const cache = {
   async get(key) {
     try {
       const data = await redisClient.get(key);
-      return data ? JSON.parse(data) : null;
+      if (!data) return null;
+      try { return JSON.parse(data); } catch { return data; }
     } catch (error) {
       logger.error(`Redis GET error for key ${key}:`, error);
       return null;
@@ -52,7 +53,7 @@ export const cache = {
    */
   async set(key, value, ttlSeconds = 3600) {
     try {
-      const stringValue = JSON.stringify(value);
+      const stringValue = typeof value === 'string' ? value : JSON.stringify(value);
       if (ttlSeconds) {
         await redisClient.set(key, stringValue, 'EX', ttlSeconds);
       } else {

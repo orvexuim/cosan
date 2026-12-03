@@ -1,5 +1,5 @@
 import { ProductRepository } from '../repositories/product.repository.js';
-import { redis } from '../config/redis.js';
+import { cache as redis } from '../config/redis.js';
 import { ApiError } from '../utils/ApiError.js';
 import { slugify } from '../utils/slugify.js';
 import { logger } from '../utils/logger.js';
@@ -17,18 +17,29 @@ export const ProductService = {
         const cached = await redis.get(cacheKey);
         if (cached) {
           logger.info(`Redis cache hit for: ${cacheKey}`);
-          return JSON.parse(cached);
+          return cached;
         }
       }
     } catch (err) {
       logger.error('Redis read error:', err);
     }
 
-    const result = await ProductRepository.findAll(filters);
+    // Normalize pagination: translate page/limit into skip/take if needed.
+    const normalized = { ...filters };
+    if (normalized.skip === undefined && normalized.page !== undefined) {
+      const p = Math.max(1, parseInt(normalized.page, 10) || 1);
+      const l = Math.max(1, parseInt(normalized.limit, 10) || 10);
+      normalized.skip = (p - 1) * l;
+    }
+    if (normalized.take === undefined && normalized.limit !== undefined) {
+      normalized.take = Math.max(1, parseInt(normalized.limit, 10) || 10);
+    }
+
+    const result = await ProductRepository.findAll(normalized);
 
     try {
       if (redis) {
-        await redis.setWithTTL(cacheKey, JSON.stringify(result), CACHE_TTL);
+        await redis.setWithTTL(cacheKey, result, CACHE_TTL);
         logger.info(`Redis cache set for: ${cacheKey}`);
       }
     } catch (err) {
@@ -48,7 +59,7 @@ export const ProductService = {
         const cached = await redis.get(cacheKey);
         if (cached) {
           logger.info(`Redis cache hit for: ${cacheKey}`);
-          return JSON.parse(cached);
+          return cached;
         }
       }
     } catch (err) {
@@ -62,9 +73,9 @@ export const ProductService = {
 
     try {
       if (redis) {
-        await redis.setWithTTL(cacheKey, JSON.stringify(product), CACHE_TTL);
+        await redis.setWithTTL(cacheKey, product, CACHE_TTL);
         // Also link a slug cache key back to this payload for high performance
-        await redis.setWithTTL(`product:detail:slug:${product.slug}`, JSON.stringify(product), CACHE_TTL);
+        await redis.setWithTTL(`product:detail:slug:${product.slug}`, product, CACHE_TTL);
         logger.info(`Redis cache set for: ${cacheKey}`);
       }
     } catch (err) {
@@ -84,7 +95,7 @@ export const ProductService = {
         const cached = await redis.get(cacheKey);
         if (cached) {
           logger.info(`Redis cache hit for: ${cacheKey}`);
-          return JSON.parse(cached);
+          return cached;
         }
       }
     } catch (err) {
@@ -98,8 +109,8 @@ export const ProductService = {
 
     try {
       if (redis) {
-        await redis.setWithTTL(cacheKey, JSON.stringify(product), CACHE_TTL);
-        await redis.setWithTTL(`product:detail:id:${product.id}`, JSON.stringify(product), CACHE_TTL);
+        await redis.setWithTTL(cacheKey, product, CACHE_TTL);
+        await redis.setWithTTL(`product:detail:id:${product.id}`, product, CACHE_TTL);
         logger.info(`Redis cache set for: ${cacheKey}`);
       }
     } catch (err) {
@@ -179,7 +190,7 @@ export const ProductService = {
         const cached = await redis.get(cacheKey);
         if (cached) {
           logger.info(`Redis cache hit for: ${cacheKey}`);
-          return JSON.parse(cached);
+          return cached;
         }
       }
     } catch (err) {
@@ -217,7 +228,10 @@ export const ProductService = {
    * Search products.
    */
   async search(query, limit = 10) {
-    return ProductRepository.search(query, limit);
+    if (!query || !query.trim()) {
+      return [];
+    }
+    return ProductRepository.search(query.trim(), limit);
   },
 
   /**
@@ -250,3 +264,5 @@ export const ProductService = {
     }
   }
 };
+
+export default ProductService;

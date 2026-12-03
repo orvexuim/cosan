@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import mockPrisma from './helpers/mockDb.js';
+import mockPrisma, { resetMockValues } from './helpers/mockDb.js';
 
 // Set NODE_ENV
 process.env.NODE_ENV = 'test';
@@ -8,6 +8,20 @@ process.env.JWT_REFRESH_SECRET = 'refreshsupersecretjwtfortestingcosmanluxurybra
 process.env.DATABASE_URL = 'postgresql://test:test@localhost:5432/cosman_test';
 process.env.REDIS_URL = 'redis://localhost:6379/1';
 process.env.PORT = '5001';
+process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+process.env.CLOUDINARY_API_KEY = 'test-key';
+process.env.CLOUDINARY_API_SECRET = 'test-secret';
+process.env.SMTP_HOST = 'smtp.test.local';
+process.env.SMTP_PORT = '587';
+process.env.SMTP_USER = 'test@cosman.com';
+process.env.SMTP_PASS = 'test-pass';
+process.env.STRIPE_SECRET_KEY = 'sk_test_mock';
+process.env.STRIPE_WEBHOOK_SECRET = 'whsec_mock';
+process.env.PAYPAL_CLIENT_ID = 'paypal-test-id';
+process.env.PAYPAL_CLIENT_SECRET = 'paypal-test-secret';
+process.env.PAYPAL_MODE = 'sandbox';
+process.env.APP_URL = 'http://localhost:5001';
+
 
 // Mock Modules
 jest.mock('@prisma/client', () => {
@@ -89,5 +103,6 @@ jest.mock('stripe', () => {
 });
 
 beforeEach(() => {
+  resetMockValues();
   jest.clearAllMocks();
 });

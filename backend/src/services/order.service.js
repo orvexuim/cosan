@@ -273,4 +273,5 @@ export class OrderService {
 
 }
 
-export default new OrderService();
+export const orderService = new OrderService();
+export default orderService;
