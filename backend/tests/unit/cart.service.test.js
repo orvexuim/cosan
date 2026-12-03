@@ -96,7 +96,7 @@ describe('CartService Unit Tests', () => {
       const cartItem = mockCartItem({
         variant: mockProductVariant({ stock: 15 })
       });
-      mockPrisma.cartItem.findUnique.mockSetValue(cartItem);
+      mockPrisma.cartItem.findFirst.mockSetValue(cartItem);
       mockPrisma.cartItem.update.mockSetValue({});
       
       const cart = mockCart();
@@ -114,7 +114,7 @@ describe('CartService Unit Tests', () => {
       const cartItem = mockCartItem({
         variant: mockProductVariant({ stock: 5 })
       });
-      mockPrisma.cartItem.findUnique.mockSetValue(cartItem);
+      mockPrisma.cartItem.findFirst.mockSetValue(cartItem);
 
       await expect(cartService.updateItem('user-123', cartItem.id, 10))
         .rejects.toThrow(ApiError);
@@ -124,7 +124,7 @@ describe('CartService Unit Tests', () => {
   describe('removeItem', () => {
     it('should delete a cart item', async () => {
       const cartItem = mockCartItem();
-      mockPrisma.cartItem.findUnique.mockSetValue(cartItem);
+      mockPrisma.cartItem.findFirst.mockSetValue(cartItem);
       mockPrisma.cartItem.delete.mockSetValue({});
       mockPrisma.cart.findUnique.mockSetValue(mockCart({ items: [] }));
 

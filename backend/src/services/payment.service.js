@@ -136,13 +136,18 @@ export const paymentService = {
   /**
    * PayPal: Capture payment details
    */
-  async capturePaypalOrder(paypalOrderId) {
+  async capturePaypalOrder(paypalOrderId, userId) {
     const order = await prisma.order.findFirst({
       where: { paypalOrderId },
     });
 
     if (!order) {
       throw new ApiError(404, 'Order with PayPal Order ID not found');
+    }
+
+    // Authorization: only the order owner may capture its payment.
+    if (userId && order.userId !== userId) {
+      throw new ApiError(403, 'Unauthorized to capture this order');
     }
 
     // In a real implementation, you would trigger capture on PayPal servers here
@@ -158,10 +163,15 @@ export const paymentService = {
   /**
    * Refund Payment
    */
-  async refundPayment(orderId) {
+  async refundPayment(orderId, requesterId, role) {
     const order = await orderRepository.findById(orderId);
     if (!order) {
       throw new ApiError(404, 'Order not found');
+    }
+
+    // Authorization: refunds are admin-only (defense-in-depth beyond the route guard).
+    if (role !== 'ADMIN' && order.userId !== requesterId) {
+      throw new ApiError(403, 'Unauthorized to refund this order');
     }
 
     if (order.paymentStatus !== 'PAID') {

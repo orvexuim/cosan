@@ -97,6 +97,17 @@ jest.mock('stripe', () => {
           id: 'pi_mock_stripe_123',
           status: 'succeeded'
         })
+      },
+      refunds: {
+        create: jest.fn().mockResolvedValue({ id: 're_mock_123' })
+      },
+      webhooks: {
+        constructEvent: jest.fn((payload, signature) => {
+          if (signature === 'valid-signature') {
+            return JSON.parse(Buffer.isBuffer(payload) ? payload.toString() : payload);
+          }
+          throw new Error('No signatures found matching the expected signature');
+        })
       }
     };
   });

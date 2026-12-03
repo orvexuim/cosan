@@ -24,6 +24,7 @@ const sanitizeValue = (value) => {
 };
 
 export const sanitizeInput = (req, res, next) => {
+  if (Buffer.isBuffer(req.body)) return next(); // raw webhook payloads
   if (req.body && typeof req.body === 'object') req.body = sanitizeValue(req.body);
   if (req.params && typeof req.params === 'object') req.params = sanitizeValue(req.params);
   next();

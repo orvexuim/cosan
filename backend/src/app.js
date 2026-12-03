@@ -1,6 +1,7 @@
 import express from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import { corsOptions } from './config/cors.js';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
@@ -26,15 +27,15 @@ const app = express();
 app.use(helmet());
 
 // Enable CORS
-app.use(cors({
-  origin: config.cors?.origin || '*',
-  credentials: true,
-}));
+app.use(cors(corsOptions));
 
 // Compression middleware
 app.use(compression());
 
 // Parse JSON and URL-encoded bodies
+// Stripe webhooks need the raw body for signature verification (before JSON parsing)
+app.use('/api/v1/payments/stripe/webhook', express.raw({ type: 'application/json' }));
+
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 

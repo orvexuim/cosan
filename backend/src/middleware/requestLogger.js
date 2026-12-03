@@ -45,6 +45,21 @@ const errorFileLogger = winston.createLogger({
   ],
 });
 
+
+const SENSITIVE_PARAMS = ['token', 'password', 'newPassword', 'currentPassword', 'resetToken', 'access_token', 'refreshToken', 'secret'];
+export const redactUrl = (url) => {
+  if (!url || !url.includes('?')) return url;
+  const [path, qs] = url.split('?');
+  const redacted = qs.split('&').map((pair) => {
+    const [k] = pair.split('=');
+    const key = decodeURIComponent(k || '');
+    return SENSITIVE_PARAMS.some((p) => key.toLowerCase() === p.toLowerCase())
+      ? `${k}=[REDACTED]`
+      : pair;
+  }).join('&');
+  return `${path}?${redacted}`;
+};
+
 export const requestLogger = (req, res, next) => {
   // Generate unique request ID and attach to request
   req.id = crypto.randomUUID ? crypto.randomUUID() : crypto.randomBytes(16).toString('hex');
@@ -67,14 +82,14 @@ export const requestLogger = (req, res, next) => {
     const logDetails = {
       requestId: req.id,
       method: req.method,
-      url: req.originalUrl,
+      url: redactUrl(req.originalUrl),
       status: res.statusCode,
       responseTime: `${elapsedTimeInMs}ms`,
       ip,
       userAgent: req.get('user-agent') || 'Unknown',
     };
 
-    const message = `${req.method} ${req.originalUrl} ${res.statusCode} ${elapsedTimeInMs}ms - IP: ${ip}`;
+    const message = `${req.method} ${redactUrl(req.originalUrl)} ${res.statusCode} ${elapsedTimeInMs}ms - IP: ${ip}`;
 
     // Log all requests to console and access.log
     accessLogger.info(message, logDetails);

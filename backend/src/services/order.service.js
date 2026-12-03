@@ -78,14 +78,15 @@ export class OrderService {
       // Deduct stock
       for (const item of cart.items) {
         if (item.productVariantId) {
-          await tx.productVariant.update({
-            where: { id: item.productVariantId },
-            data: {
-              stock: {
-                decrement: item.quantity
-              }
-            }
+          // Atomic guarded decrement: prevents oversell under concurrency and
+          // never drives stock negative. If 0 rows match, stock was insufficient.
+          const dec = await tx.productVariant.updateMany({
+            where: { id: item.productVariantId, stock: { gte: item.quantity } },
+            data: { stock: { decrement: item.quantity } },
           });
+          if (!dec || dec.count === 0) {
+            throw new ApiError(400, 'Insufficient stock for one or more items');
+          }
         }
       }
 
@@ -194,6 +195,28 @@ export class OrderService {
     });
 
     return updatedOrder;
+  }
+
+  async updatePaymentStatus(orderId, status) {
+    const allowed = ['PENDING', 'PAID', 'FAILED', 'REFUNDED'];
+    if (!allowed.includes(status)) {
+      throw new ApiError(400, `Invalid payment status: ${status}`);
+    }
+
+    const order = await prisma.order.findUnique({ where: { id: orderId } });
+    if (!order) {
+      throw new ApiError(404, 'Order not found');
+    }
+
+    // Idempotency & safe transitions: a settled state is never regressed.
+    if (order.paymentStatus === status) return order;
+    if (order.paymentStatus === 'REFUNDED') return order; // late/duplicate event
+    if (order.paymentStatus === 'PAID' && status === 'FAILED') return order;
+
+    const data = { paymentStatus: status };
+    if (status === 'PAID' && order.status === 'PENDING') data.status = 'PAID';
+
+    return prisma.order.update({ where: { id: orderId }, data, include: { items: true } });
   }
 
   async updateOrderStatus(orderId, status) {

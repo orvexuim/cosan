@@ -86,8 +86,8 @@ export class CartService {
   }
 
   async updateItem(userId, cartItemId, quantity) {
-    const cartItem = await prisma.cartItem.findUnique({
-      where: { id: cartItemId },
+    const cartItem = await prisma.cartItem.findFirst({
+      where: { id: cartItemId, cart: { userId } },
       include: { variant: true }
     });
 
@@ -108,7 +108,7 @@ export class CartService {
   }
 
   async removeItem(userId, cartItemId) {
-    const cartItem = await prisma.cartItem.findUnique({ where: { id: cartItemId } });
+    const cartItem = await prisma.cartItem.findFirst({ where: { id: cartItemId, cart: { userId } } });
     if (!cartItem) {
       throw new ApiError(404, 'Cart item not found');
     }

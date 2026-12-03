@@ -47,7 +47,7 @@ describe('OrderService Unit Tests', () => {
       });
       mockPrisma.order.create.mockSetValue(order);
       // Prisma transaction executes callback returning order
-      mockPrisma.productVariant.update.mockSetValue({});
+      mockPrisma.productVariant.updateMany.mockSetValue({ count: 1 });
       mockPrisma.cartItem.deleteMany.mockSetValue({ count: 1 });
 
       const result = await orderService.createOrder(userId, {
@@ -116,7 +116,7 @@ describe('OrderService Unit Tests', () => {
       const order = mockOrder({ status: 'PENDING', userId: 'user-123' });
       mockPrisma.order.findUnique.mockSetValue(order);
       mockPrisma.orderItem.findMany.mockSetValue(order.items);
-      mockPrisma.productVariant.update.mockSetValue({});
+      mockPrisma.productVariant.updateMany.mockSetValue({ count: 1 });
       
       const cancelledOrder = mockOrder({ ...order, status: 'CANCELLED' });
       mockPrisma.order.update.mockSetValue(cancelledOrder);

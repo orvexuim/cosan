@@ -34,7 +34,7 @@ describe('Security: IDOR / price manipulation / payment state', () => {
     mockPrisma.productVariant.findUnique.mockSetValue(variant);
     mockPrisma.address.findUnique.mockSetValue(mockAddress());
     mockPrisma.order.create.mockSetValue(mockOrder());
-    mockPrisma.productVariant.update.mockSetValue({});
+    mockPrisma.productVariant.updateMany.mockSetValue({ count: 1 });
     mockPrisma.cartItem.deleteMany.mockSetValue({ count: 1 });
 
     // Attacker tries to force a tiny price/total through the request body.

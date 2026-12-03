@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { authenticate } from '../middlewares/auth.js';
+import { authenticate, authorize } from '../middlewares/auth.js';
 import { createStripePaymentIntent, createPaypalOrder, capturePaypalPayment, stripeWebhook, refundPayment } from '../controllers/payment.controller.js';
 
 const router = Router();
@@ -12,6 +12,6 @@ router.use(authenticate);
 router.post('/stripe/intent', createStripePaymentIntent);
 router.post('/paypal/create', createPaypalOrder);
 router.post('/paypal/capture', capturePaypalPayment);
-router.post('/refund', refundPayment);
+router.post('/refund', authorize('ADMIN'), refundPayment);
 
 export default router;

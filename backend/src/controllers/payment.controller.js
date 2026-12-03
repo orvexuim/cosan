@@ -16,19 +16,21 @@ export const createPaypalOrder = asyncHandler(async (req, res) => {
 });
 
 export const capturePaypalPayment = asyncHandler(async (req, res) => {
-  const { orderId, paypalOrderId } = req.body;
-  const result = await paymentService.capturePaypalOrder(orderId, paypalOrderId, req.user.id);
+  const { paypalOrderId } = req.body;
+  const result = await paymentService.capturePaypalOrder(paypalOrderId, req.user.id);
   return successResponse(res, { data: result, message: 'PayPal payment captured' });
 });
 
 export const stripeWebhook = asyncHandler(async (req, res) => {
-  const event = req.body;
-  await paymentService.handleStripeWebhook(event);
+  // req.body is a raw Buffer (express.raw mounted for this route) and the
+  // signature comes from the Stripe-Signature header.
+  const signature = req.headers['stripe-signature'];
+  await paymentService.handleStripeWebhook(req.body, signature);
   return res.status(200).json({ received: true });
 });
 
 export const refundPayment = asyncHandler(async (req, res) => {
   const { orderId } = req.body;
-  const result = await paymentService.refundPayment(orderId);
+  const result = await paymentService.refundPayment(orderId, req.user.id, req.user.role);
   return successResponse(res, { data: result, message: 'Payment refunded' });
 });
