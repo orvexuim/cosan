@@ -1,6 +1,7 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { successResponse } from '../utils/ApiResponse.js';
 import adminService from '../services/admin.service.js';
+import { auditService } from '../services/audit.service.js';
 
 export const getAllUsers = asyncHandler(async (req, res) => {
   const { search, role, page = 1, limit = 10 } = req.query;
@@ -16,12 +17,24 @@ export const getUserById = asyncHandler(async (req, res) => {
 export const updateUserRole = asyncHandler(async (req, res) => {
   const { role } = req.body;
   const user = await adminService.updateUserRole(req.params.id, role);
+  await auditService.fromRequest(req, {
+    action: 'ADMIN_USER_ROLE_CHANGED',
+    entity: 'User',
+    entityId: req.params.id,
+    metadata: { newRole: role },
+  });
   return successResponse(res, { data: user, message: 'User role updated' });
 });
 
 export const toggleUserActive = asyncHandler(async (req, res) => {
   const { isActive } = req.body;
   const user = await adminService.toggleUserActive(req.params.id, isActive);
+  await auditService.fromRequest(req, {
+    action: 'ADMIN_USER_STATUS_CHANGED',
+    entity: 'User',
+    entityId: req.params.id,
+    metadata: { isActive },
+  });
   return successResponse(res, { data: user, message: 'User status updated' });
 });
 

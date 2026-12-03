@@ -302,3 +302,24 @@ model Notification {
 
   @@map("notifications")
 }
+
+// Append-only audit trail for sensitive actions (admin, auth, orders).
+// actorId is intentionally NOT a foreign key so logs survive user deletion.
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actorEmail String?
+  action     String
+  entity     String
+  entityId   String?
+  ip         String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([action])
+  @@index([entity])
+  @@index([actorId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

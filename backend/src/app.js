@@ -5,7 +5,6 @@ import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
 import mongoSanitize from 'express-mongo-sanitize';
-import xss from 'xss-clean';
 import swaggerUi from 'swagger-ui-express';
 
 import config from './config/env.js';
@@ -18,6 +17,8 @@ import { notFound } from './middlewares/notFound.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { startCronJobs } from './jobs/cronJobs.js';
 import { requestLogger } from './middleware/requestLogger.js';
+import { sanitizeInput } from './middlewares/sanitize.js';
+import { issueCsrfToken, csrfProtection } from './middlewares/csrf.js';
 
 const app = express();
 
@@ -40,14 +41,17 @@ app.use(express.urlencoded({ extended: true, limit: '10kb' }));
 // Parse cookie headers
 app.use(cookieParser());
 
+// Issue CSRF token cookie (double-submit pattern) for all clients
+app.use(issueCsrfToken);
+
 // Request logging (using custom Winston production logger)
 app.use(requestLogger);
 
 // Data sanitization against NoSQL query injection
 app.use(mongoSanitize());
 
-// Data sanitization against XSS
-app.use(xss());
+// Data sanitization against stored XSS (replaces deprecated xss-clean)
+app.use(sanitizeInput);
 
 // Development-only extra terminal logging
 if (config.app.env === 'development') {
@@ -69,6 +73,14 @@ app.get('/api/health', async (req, res) => {
     appName: config.app.name,
   });
 });
+
+// CSRF token endpoint (clients fetch this then send X-CSRF-Token header)
+app.get('/api/v1/csrf-token', (req, res) => {
+  res.status(200).json({ success: true, csrfToken: req.csrfToken });
+});
+
+// Enforce CSRF for cookie-authenticated state-changing requests
+app.use('/api/v1', csrfProtection);
 
 // Main Route Mounting
 app.use('/api/v1', router);

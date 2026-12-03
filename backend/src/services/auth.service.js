@@ -1,8 +1,8 @@
-import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
 import config from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
+import { hashPassword, verifyPassword } from '../utils/password.js';
 import { userRepository } from '../repositories/user.repository.js';
 import { emailService } from './email.service.js';
 
@@ -40,9 +40,8 @@ export const authService = {
       throw new ApiError(400, 'A user with this email address already exists');
     }
 
-    // Hash user password
-    const salt = await bcrypt.genSalt(12);
-    const hashedPassword = await bcrypt.hash(userData.password, salt);
+    // Hash user password with Argon2id
+    const hashedPassword = await hashPassword(userData.password);
 
     // Create the user
     const newUser = await userRepository.create({
@@ -97,10 +96,21 @@ export const authService = {
       throw new ApiError(401, 'Invalid email or password');
     }
 
-    // Match password
-    const isMatch = await bcrypt.compare(password, user.password);
-    if (!isMatch) {
+    // Verify password (supports Argon2id and legacy bcrypt)
+    const { valid, needsRehash } = await verifyPassword(password, user.password);
+    if (!valid) {
       throw new ApiError(401, 'Invalid email or password');
+    }
+
+    // Rehash-on-login: transparently upgrade legacy bcrypt hashes to Argon2id
+    // without locking the user out.
+    if (needsRehash) {
+      try {
+        const upgraded = await hashPassword(password);
+        await userRepository.updatePassword(user.id, upgraded);
+      } catch (err) {
+        // Never fail login because of a rehash error.
+      }
     }
 
     // Generate tokens
@@ -187,8 +197,7 @@ export const authService = {
       throw new ApiError(400, 'Password reset token is invalid or has expired');
     }
 
-    const salt = await bcrypt.genSalt(12);
-    const hashedPassword = await bcrypt.hash(newPassword, salt);
+    const hashedPassword = await hashPassword(newPassword);
 
     await userRepository.updatePassword(user.id, hashedPassword);
     await emailService.sendPasswordChangedNotification(user.email, user.firstName);
@@ -207,13 +216,12 @@ export const authService = {
       throw new ApiError(404, 'User account not found');
     }
 
-    const isMatch = await bcrypt.compare(currentPassword, user.password);
-    if (!isMatch) {
+    const { valid } = await verifyPassword(currentPassword, user.password);
+    if (!valid) {
       throw new ApiError(400, 'Current password is incorrect');
     }
 
-    const salt = await bcrypt.genSalt(12);
-    const hashedPassword = await bcrypt.hash(newPassword, salt);
+    const hashedPassword = await hashPassword(newPassword);
 
     await userRepository.updatePassword(userId, hashedPassword);
     await emailService.sendPasswordChangedNotification(user.email, user.firstName);

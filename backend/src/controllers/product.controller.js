@@ -3,6 +3,7 @@ import { VariantRepository } from '../repositories/variant.repository.js';
 import { successResponse } from '../utils/ApiResponse.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { parsePagination, formatPaginatedResponse } from '../utils/pagination.js';
+import { auditService } from '../services/audit.service.js';
 
 export const ProductController = {
   /**
@@ -131,6 +132,7 @@ export const ProductController = {
    */
   create: asyncHandler(async (req, res) => {
     const product = await ProductService.create(req.body);
+    await auditService.fromRequest(req, { action: 'ADMIN_PRODUCT_CREATED', entity: 'Product', entityId: product.id });
     return res.status(201).json(successResponse(product, 'Product created successfully'));
   }),
 
@@ -143,6 +145,7 @@ export const ProductController = {
    */
   update: asyncHandler(async (req, res) => {
     const product = await ProductService.update(req.params.id, req.body);
+    await auditService.fromRequest(req, { action: 'ADMIN_PRODUCT_UPDATED', entity: 'Product', entityId: req.params.id });
     return res.status(200).json(successResponse(product, 'Product updated successfully'));
   }),
 
@@ -155,6 +158,7 @@ export const ProductController = {
    */
   delete: asyncHandler(async (req, res) => {
     await ProductService.delete(req.params.id);
+    await auditService.fromRequest(req, { action: 'ADMIN_PRODUCT_DELETED', entity: 'Product', entityId: req.params.id });
     return res.status(200).json(successResponse(null, 'Product deleted successfully'));
   }),
 

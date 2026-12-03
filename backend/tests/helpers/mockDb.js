@@ -57,7 +57,7 @@ const createMockDelegate = () => {
 const delegates = [
   'user', 'address', 'category', 'collection', 'product', 'productCollection',
   'productVariant', 'cart', 'cartItem', 'wishlist', 'order', 'orderItem',
-  'review', 'coupon', 'notification',
+  'review', 'coupon', 'notification', 'auditLog',
 ];
 
 export const mockPrisma = {

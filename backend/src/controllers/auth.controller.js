@@ -1,43 +1,41 @@
-import config from '../config/env.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiResponse } from '../utils/ApiResponse.js';
 import { authService } from '../services/auth.service.js';
+import { auditService } from '../services/audit.service.js';
+import { sessionCookieOptions } from '../config/cookies.js';
 
 // Helper to set cookies securely
 const setTokenCookies = (res, tokens) => {
-  const cookieOptions = {
-    httpOnly: true,
-    secure: config.app.env === 'production', // true in production
-    sameSite: 'lax',
-    path: '/',
-  };
-
   res.cookie('accessToken', tokens.accessToken, {
-    ...cookieOptions,
+    ...sessionCookieOptions,
     maxAge: 15 * 60 * 1000, // 15 mins
   });
 
   res.cookie('refreshToken', tokens.refreshToken, {
-    ...cookieOptions,
+    ...sessionCookieOptions,
     maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
   });
 };
 
 // Helper to clear cookies on logout
 const clearTokenCookies = (res) => {
-  const cookieOptions = {
-    httpOnly: true,
-    secure: config.app.env === 'production',
-    sameSite: 'lax',
-    path: '/',
-  };
-  res.clearCookie('accessToken', cookieOptions);
-  res.clearCookie('refreshToken', cookieOptions);
+  res.clearCookie('accessToken', sessionCookieOptions);
+  res.clearCookie('refreshToken', sessionCookieOptions);
 };
 
 export const register = asyncHandler(async (req, res) => {
   const result = await authService.register(req.body);
   setTokenCookies(res, result.tokens);
+
+  await auditService.log({
+    action: 'USER_REGISTERED',
+    entity: 'User',
+    entityId: result.user.id,
+    actorId: result.user.id,
+    actorEmail: result.user.email,
+    ip: req.ip,
+    userAgent: req.headers['user-agent'] || null,
+  });
 
   res.status(201).json(
     ApiResponse.success(
@@ -50,8 +48,30 @@ export const register = asyncHandler(async (req, res) => {
 
 export const login = asyncHandler(async (req, res) => {
   const { email, password } = req.body;
-  const result = await authService.login(email, password);
+  let result;
+  try {
+    result = await authService.login(email, password);
+  } catch (err) {
+    await auditService.log({
+      action: 'LOGIN_FAILED',
+      entity: 'User',
+      actorEmail: email || null,
+      ip: req.ip,
+      userAgent: req.headers['user-agent'] || null,
+    });
+    throw err;
+  }
   setTokenCookies(res, result.tokens);
+
+  await auditService.log({
+    action: 'LOGIN_SUCCESS',
+    entity: 'User',
+    entityId: result.user.id,
+    actorId: result.user.id,
+    actorEmail: result.user.email,
+    ip: req.ip,
+    userAgent: req.headers['user-agent'] || null,
+  });
 
   res.status(200).json(
     ApiResponse.success(
@@ -83,6 +103,7 @@ export const refreshToken = asyncHandler(async (req, res) => {
 export const logout = asyncHandler(async (req, res) => {
   if (req.user) {
     await authService.logout(req.user.id);
+    await auditService.fromRequest(req, { action: 'LOGOUT', entity: 'User', entityId: req.user.id });
   }
   clearTokenCookies(res);
 
@@ -112,6 +133,8 @@ export const resetPassword = asyncHandler(async (req, res) => {
 
   await authService.resetPassword(token, password);
 
+  await auditService.fromRequest(req, { action: 'PASSWORD_RESET', entity: 'User' });
+
   res.status(200).json(
     ApiResponse.success(
       null,
@@ -124,6 +147,8 @@ export const changePassword = asyncHandler(async (req, res) => {
   const { currentPassword, newPassword } = req.body;
   await authService.changePassword(req.user.id, currentPassword, newPassword);
 
+  await auditService.fromRequest(req, { action: 'PASSWORD_CHANGED', entity: 'User', entityId: req.user.id });
+
   res.status(200).json(
     ApiResponse.success(
       null,
@@ -135,6 +160,8 @@ export const changePassword = asyncHandler(async (req, res) => {
 export const verifyEmail = asyncHandler(async (req, res) => {
   const token = req.query.token || req.body.token;
   await authService.verifyEmail(token);
+
+  await auditService.fromRequest(req, { action: 'EMAIL_VERIFIED', entity: 'User' });
 
   res.status(200).json(
     ApiResponse.success(
