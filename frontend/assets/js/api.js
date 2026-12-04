@@ -113,6 +113,21 @@
           if (d && d.accessToken) store.token = d.accessToken;
           return d;
         });
+      },
+      forgotPassword: function (email) { return request('POST', '/auth/forgot-password', { body: { email: email }, auth: false }); },
+      resetPassword: function (payload) { return request('POST', '/auth/reset-password', { body: payload, auth: false }); }
+    },
+
+    users: {
+      profile: function () { return request('GET', '/users/profile'); },
+      updateProfile: function (payload) { return request('PUT', '/users/profile', { body: payload }); },
+      updateEmail: function (payload) { return request('PUT', '/users/email', { body: payload }); },
+      addresses: {
+        list: function () { return request('GET', '/users/addresses'); },
+        add: function (payload) { return request('POST', '/users/addresses', { body: payload }); },
+        update: function (id, payload) { return request('PUT', '/users/addresses/' + encodeURIComponent(id), { body: payload }); },
+        remove: function (id) { return request('DELETE', '/users/addresses/' + encodeURIComponent(id)); },
+        setDefault: function (id) { return request('PATCH', '/users/addresses/' + encodeURIComponent(id) + '/default'); }
       }
     },
 
@@ -124,14 +139,18 @@
       related: function (id) { return request('GET', '/products/' + encodeURIComponent(id) + '/related', { auth: false }); }
     },
 
-    categories: { list: function () { return request('GET', '/categories', { auth: false }); } },
+    categories: {
+      list: function () { return request('GET', '/categories', { auth: false }); },
+      tree: function () { return request('GET', '/categories/tree', { auth: false }); }
+    },
 
     cart: {
       get: function () { return request('GET', '/cart'); },
       add: function (payload) { return request('POST', '/cart/items', { body: payload }); },
       update: function (id, quantity) { return request('PUT', '/cart/items/' + encodeURIComponent(id), { body: { quantity: quantity } }); },
       remove: function (id) { return request('DELETE', '/cart/items/' + encodeURIComponent(id)); },
-      clear: function () { return request('DELETE', '/cart'); }
+      clear: function () { return request('DELETE', '/cart'); },
+      applyCoupon: function (code) { return request('POST', '/cart/coupon', { body: { code: code } }); }
     },
 
     orders: {
@@ -141,9 +160,28 @@
       cancel: function (id) { return request('PUT', '/orders/' + encodeURIComponent(id) + '/cancel'); }
     },
 
+    payments: {
+      stripeIntent: function (orderId) { return request('POST', '/payments/stripe/intent', { body: { orderId: orderId } }); },
+      paypalCreate: function (orderId) { return request('POST', '/payments/paypal/create', { body: { orderId: orderId } }); },
+      paypalCapture: function (orderId, paypalOrderId) { return request('POST', '/payments/paypal/capture', { body: { orderId: orderId, paypalOrderId: paypalOrderId } }); }
+    },
+
     admin: {
       stats: function () { return request('GET', '/admin/dashboard/stats'); },
-      users: function (query) { return request('GET', '/admin/users', { query: query }); }
+      users: function (query) { return request('GET', '/admin/users', { query: query }); },
+      setUserRole: function (id, role) { return request('PUT', '/admin/users/' + encodeURIComponent(id) + '/role', { body: { role: role } }); },
+      orders: function (query) { return request('GET', '/orders/all', { query: query }); },
+      updateOrderStatus: function (id, payload) { return request('PUT', '/orders/' + encodeURIComponent(id) + '/status', { body: payload }); },
+      products: {
+        create: function (payload) { return request('POST', '/products', { body: payload }); },
+        update: function (id, payload) { return request('PUT', '/products/' + encodeURIComponent(id), { body: payload }); },
+        remove: function (id) { return request('DELETE', '/products/' + encodeURIComponent(id)); }
+      },
+      categories: {
+        create: function (payload) { return request('POST', '/categories', { body: payload }); },
+        update: function (id, payload) { return request('PUT', '/categories/' + encodeURIComponent(id), { body: payload }); },
+        remove: function (id) { return request('DELETE', '/categories/' + encodeURIComponent(id)); }
+      }
     }
   };
 
