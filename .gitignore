@@ -16,3 +16,7 @@ incoming_files/
 
 base44/
 .agents/
+
+# Local env files (never commit secrets)
+.env
+**/.env

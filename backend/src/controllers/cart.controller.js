@@ -9,14 +9,14 @@ export const getCart = asyncHandler(async (req, res) => {
 
 export const addItem = asyncHandler(async (req, res) => {
   const { productId, productVariantId, quantity } = req.body;
-  const cart = await cartService.addItem(req.user.id, { productId, productVariantId, quantity });
+  const cart = await cartService.addItem(req.user.id, productId, productVariantId, quantity);
   return res.status(200).json(successResponse(cart, 'Item added to cart successfully'));
 });
 
 export const updateItem = asyncHandler(async (req, res) => {
   const { id } = req.params; // CartItem ID
   const { quantity } = req.body;
-  const cart = await cartService.updateItemQuantity(req.user.id, id, quantity);
+  const cart = await cartService.updateItem(req.user.id, id, quantity);
   return res.status(200).json(successResponse(cart, 'Cart item updated successfully'));
 });
 

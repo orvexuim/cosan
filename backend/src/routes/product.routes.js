@@ -13,7 +13,7 @@ import {
 const router = Router();
 
 // Public Product routes
-router.get('/', validate(productQuerySchema, 'query'), ProductController.getAll);
+router.get('/', validate({ query: productQuerySchema }), ProductController.getAll);
 router.get('/featured', ProductController.getFeatured);
 router.get('/search', ProductController.search);
 router.get('/:slug', ProductController.getBySlug);

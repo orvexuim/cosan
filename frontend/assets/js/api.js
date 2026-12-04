@@ -109,7 +109,7 @@
         return request('POST', '/auth/logout', {}).catch(function () {}).then(function () { store.clear(); });
       },
       refresh: function () {
-        return request('POST', '/auth/refresh', { auth: false }).then(function (d) {
+        return request('POST', '/auth/refresh-token', { auth: false }).then(function (d) {
           if (d && d.accessToken) store.token = d.accessToken;
           return d;
         });
