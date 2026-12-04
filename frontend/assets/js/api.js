@@ -115,7 +115,7 @@
         });
       },
       forgotPassword: function (email) { return request('POST', '/auth/forgot-password', { body: { email: email }, auth: false }); },
-      resetPassword: function (payload) { return request('POST', '/auth/reset-password', { body: payload, auth: false }); }
+      resetPassword: function (token, password, confirmPassword) { return request('POST', '/auth/reset-password', { query: { token: token }, body: { password: password, confirmPassword: confirmPassword }, auth: false }); }
     },
 
     users: {
