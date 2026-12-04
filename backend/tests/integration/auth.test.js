@@ -72,6 +72,7 @@ describe('Auth Integration Tests', () => {
 
     it('should return the decoded user with a valid token', async () => {
       const token = jwt.sign({ id: 'user-123', role: 'CUSTOMER' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+      mockPrisma.user.findUnique.mockSetValue({ id: 'user-123', role: 'CUSTOMER' });
       const res = await request(app)
         .get('/api/auth/me')
         .set('Authorization', `Bearer ${token}`);

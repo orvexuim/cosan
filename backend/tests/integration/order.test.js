@@ -2,6 +2,7 @@ import request from 'supertest';
 import { describe, it, expect } from '@jest/globals';
 import jwt from 'jsonwebtoken';
 import app from '../helpers/app-test.js';
+import mockPrisma from '../helpers/mockDb.js';
 
 const tokenFor = (role) =>
   jwt.sign({ id: 'user-123', role }, process.env.JWT_SECRET, { expiresIn: '1h' });
@@ -21,6 +22,7 @@ describe('Order Integration Tests (authorization)', () => {
     });
 
     it('should return 403 for a non-admin user', async () => {
+      mockPrisma.user.findUnique.mockSetValue({ id: 'user-123', role: 'CUSTOMER' });
       const res = await request(app)
         .get('/api/orders/all')
         .set('Authorization', `Bearer ${tokenFor('CUSTOMER')}`);
@@ -28,6 +30,7 @@ describe('Order Integration Tests (authorization)', () => {
     });
 
     it('should return 200 for an admin', async () => {
+      mockPrisma.user.findUnique.mockSetValue({ id: 'user-123', role: 'ADMIN' });
       const res = await request(app)
         .get('/api/orders/all')
         .set('Authorization', `Bearer ${tokenFor('ADMIN')}`);

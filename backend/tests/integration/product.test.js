@@ -30,6 +30,7 @@ describe('Product Integration Tests', () => {
     });
 
     it('should return 403 when a non-admin (CUSTOMER) tries to create', async () => {
+      mockPrisma.user.findUnique.mockSetValue({ id: 'user-123', role: 'CUSTOMER' });
       const res = await request(app)
         .post('/api/products')
         .set('Authorization', `Bearer ${tokenFor('CUSTOMER')}`)
@@ -38,6 +39,7 @@ describe('Product Integration Tests', () => {
     });
 
     it('should allow an ADMIN to create a product (201)', async () => {
+      mockPrisma.user.findUnique.mockSetValue({ id: 'user-123', role: 'ADMIN' });
       mockPrisma.product.findUnique.mockSetValue(null); // no slug conflict
       mockPrisma.product.create.mockSetValue(mockProduct({ name: 'Test', slug: 'test' }));
 

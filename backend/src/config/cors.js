@@ -11,12 +11,17 @@ const LOCALHOST = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/;
  * Never combines a wildcard origin with credentials (an invalid/unsafe combo).
  * Configure allowed origins via the comma-separated CORS_ORIGIN env var.
  */
+export const isAllowedOrigin = (origin) => {
+  if (!origin) return false;
+  if (allowlist.includes(origin)) return true;
+  if (!isProd && LOCALHOST.test(origin)) return true;
+  return false;
+};
+
 export const corsOptions = {
   origin(origin, callback) {
     if (!origin) return callback(null, true); // non-browser (curl, same-origin)
-    if (allowlist.includes(origin)) return callback(null, true);
-    if (!isProd && LOCALHOST.test(origin)) return callback(null, true);
-    return callback(null, false);
+    return callback(null, isAllowedOrigin(origin));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],

@@ -29,18 +29,35 @@ describe('CSRF protection (double-submit cookie)', () => {
     expect(res.status).toBe(200);
   });
 
+  const ALLOWED = 'http://localhost';
+
   it('blocks cookie-authenticated POST without CSRF header (403)', async () => {
-    const res = await request(app).post('/mutate').set('Cookie', 'accessToken=t; csrfToken=abc');
+    const res = await request(app).post('/mutate').set('Origin', ALLOWED).set('Cookie', 'accessToken=t; csrfToken=abc');
     expect(res.status).toBe(403);
   });
 
   it('blocks cookie-authenticated POST with mismatched CSRF header (403)', async () => {
-    const res = await request(app).post('/mutate').set('Cookie', 'accessToken=t; csrfToken=abc').set('x-csrf-token', 'zzz');
+    const res = await request(app).post('/mutate').set('Origin', ALLOWED).set('Cookie', 'accessToken=t; csrfToken=abc').set('x-csrf-token', 'zzz');
     expect(res.status).toBe(403);
   });
 
-  it('allows cookie-authenticated POST with matching CSRF token', async () => {
+  it('allows cookie-authenticated POST with matching CSRF token + allowed Origin', async () => {
+    const res = await request(app).post('/mutate').set('Origin', ALLOWED).set('Cookie', 'accessToken=t; csrfToken=abc').set('x-csrf-token', 'abc');
+    expect(res.status).toBe(200);
+  });
+
+  it('blocks cookie-authenticated POST from a disallowed Origin even with a valid token (403)', async () => {
+    const res = await request(app).post('/mutate').set('Origin', 'https://evil.example').set('Cookie', 'accessToken=t; csrfToken=abc').set('x-csrf-token', 'abc');
+    expect(res.status).toBe(403);
+  });
+
+  it('blocks cookie-authenticated POST with no Origin/Referer (403)', async () => {
     const res = await request(app).post('/mutate').set('Cookie', 'accessToken=t; csrfToken=abc').set('x-csrf-token', 'abc');
+    expect(res.status).toBe(403);
+  });
+
+  it('accepts a valid Referer when Origin is absent', async () => {
+    const res = await request(app).post('/mutate').set('Referer', 'http://localhost/some/page').set('Cookie', 'accessToken=t; csrfToken=abc').set('x-csrf-token', 'abc');
     expect(res.status).toBe(200);
   });
 

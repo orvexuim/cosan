@@ -7,6 +7,21 @@ import { userRepository } from '../repositories/user.repository.js';
 import { emailService } from './email.service.js';
 
 /**
+ * Hash a refresh token for at-rest storage. Refresh tokens are high-entropy
+ * JWTs, so a fast SHA-256 digest is sufficient. Storing only the hash means a
+ * database leak cannot be replayed as live sessions.
+ */
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+const safeTokenEqual = (a, b) => {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const ba = Buffer.from(a);
+  const bb = Buffer.from(b);
+  if (ba.length !== bb.length) return false;
+  return crypto.timingSafeEqual(ba, bb);
+};
+
+/**
  * Generate Access and Refresh JWT Tokens
  * @param {string} userId 
  * @param {string} role 
@@ -69,7 +84,7 @@ export const authService = {
 
     // Generate initial tokens
     const { accessToken, refreshToken } = generateTokenPair(newUser.id, newUser.role);
-    await userRepository.setRefreshToken(newUser.id, refreshToken);
+    await userRepository.setRefreshToken(newUser.id, hashToken(refreshToken));
 
     // Omit sensitive data
     const userWithoutPassword = { ...newUser };
@@ -115,7 +130,7 @@ export const authService = {
 
     // Generate tokens
     const { accessToken, refreshToken } = generateTokenPair(user.id, user.role);
-    await userRepository.setRefreshToken(user.id, refreshToken);
+    await userRepository.setRefreshToken(user.id, hashToken(refreshToken));
 
     // Send Welcome Email if this is their first login (can check verified flag or simply login)
     // Avoid blocking flow
@@ -143,13 +158,13 @@ export const authService = {
       const decoded = jwt.verify(oldRefreshToken, config.jwt.refreshSecret);
       
       const user = await userRepository.findById(decoded.id);
-      if (!user || user.refreshToken !== oldRefreshToken) {
+      if (!user || !user.refreshToken || !safeTokenEqual(user.refreshToken, hashToken(oldRefreshToken))) {
         throw new ApiError(401, 'Invalid refresh token. Please sign in again.');
       }
 
-      // Generate new pair
+      // Rotate: issue a new pair and persist only the hash of the new token
       const { accessToken, refreshToken } = generateTokenPair(user.id, user.role);
-      await userRepository.setRefreshToken(user.id, refreshToken);
+      await userRepository.setRefreshToken(user.id, hashToken(refreshToken));
 
       return { accessToken, refreshToken };
     } catch (error) {

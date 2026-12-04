@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { ApiError } from '../utils/ApiError.js';
 import { csrfCookieOptions } from '../config/cookies.js';
+import { isAllowedOrigin } from '../config/cors.js';
 
 const UNSAFE_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 export const CSRF_COOKIE = 'csrfToken';
@@ -44,6 +45,22 @@ export const csrfProtection = (req, res, next) => {
   const hasSessionCookie = Boolean(req.cookies?.accessToken || req.cookies?.refreshToken);
   if (!hasSessionCookie) return next();
 
+  // (1) Strict Origin/Referer validation: the request must originate from an
+  // allowed origin. This blocks cross-site form/script submissions even if a
+  // token were somehow obtainable.
+  let requestOrigin = req.headers.origin;
+  if (!requestOrigin && req.headers.referer) {
+    try {
+      requestOrigin = new URL(req.headers.referer).origin;
+    } catch {
+      requestOrigin = undefined;
+    }
+  }
+  if (!requestOrigin || !isAllowedOrigin(requestOrigin)) {
+    return next(new ApiError(403, 'Blocked by origin validation'));
+  }
+
+  // (2) Double-submit token integrity
   const cookieToken = req.cookies?.[CSRF_COOKIE];
   const headerToken = req.headers[CSRF_HEADER];
 

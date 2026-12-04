@@ -4,6 +4,9 @@ import mockPrisma from '../helpers/mockDb.js';
 import { mockUser } from '../helpers/mockData.js';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
+
+const sha256 = (t) => crypto.createHash('sha256').update(t).digest('hex');
 import ApiError from '../../src/utils/ApiError.js';
 
 describe('AuthService Unit Tests', () => {
@@ -150,7 +153,7 @@ describe('AuthService Unit Tests', () => {
       const user = mockUser();
       const token = jwt.sign({ id: user.id }, process.env.JWT_REFRESH_SECRET, { expiresIn: '7d' });
 
-      mockPrisma.user.findUnique.mockSetValue(mockUser({ id: user.id, refreshToken: token }));
+      mockPrisma.user.findUnique.mockSetValue(mockUser({ id: user.id, refreshToken: sha256(token) }));
       mockPrisma.user.update.mockSetValue(user);
 
       const result = await authService.refreshTokens(token);
