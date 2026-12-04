@@ -70,7 +70,7 @@
         '<nav class="nav" aria-label="Primary">' +
           nav('shop.html', 'Shop') +
           nav('shop.html?sort=newest', 'New Arrivals') +
-          nav('brand-guide.html', 'The House') +
+          nav('index.html#house', 'The House') +
         '</nav>' +
         '<div class="header-actions">' +
           '<a class="icon-btn" href="auth.html" aria-label="' + esc(accountLabel) + '" title="' + esc(accountLabel) + '">' +
@@ -119,7 +119,7 @@
             '<li><a href="shop.html">All Footwear</a></li><li><a href="shop.html?sort=newest">New Arrivals</a></li>' +
             '<li><a href="shop.html?featured=true">Featured</a></li></ul></div>' +
           '<div class="footer-col"><h4>Maison</h4><ul role="list">' +
-            '<li><a href="brand-guide.html">The House</a></li><li><a href="brand-guide.html">Craftsmanship</a></li>' +
+            '<li><a href="index.html#house">The House</a></li><li><a href="index.html#house">Craftsmanship</a></li>' +
             '<li><a href="auth.html">Account</a></li></ul></div>' +
           '<div class="footer-col"><h4>Support</h4><ul role="list">' +
             '<li><a href="cart.html">Cart</a></li><li><a href="shop.html">Shipping</a></li>' +
