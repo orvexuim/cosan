@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>COSMAN — Design System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,900;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="assets/css/design-system.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <main>
+    <section class="section theme-dark">
+      <div class="container stack">
+        <span class="eyebrow">COSMAN — Design System</span>
+        <h1 style="color:var(--c-cream)">The visual language</h1>
+        <p class="lead">Tokens, typography, and components that keep every page consistent. Approve this direction before the photo-dependent pages are built.</p>
+      </div>
+    </section>
+
+    <!-- Colour -->
+    <section class="section">
+      <div class="container stack">
+        <div class="section-head"><div><span class="eyebrow">01 — Colour</span><h2>Palette</h2></div></div>
+        <div class="grid grid--4">
+          <div class="card"><div style="height:110px;background:#0A0A0A"></div><div style="padding:1rem"><strong>Noir</strong><div class="text-muted" style="font-size:.8rem">#0A0A0A</div></div></div>
+          <div class="card"><div style="height:110px;background:#C9A84C"></div><div style="padding:1rem"><strong>Or</strong><div class="text-muted" style="font-size:.8rem">#C9A84C</div></div></div>
+          <div class="card"><div style="height:110px;background:#F5F0E8"></div><div style="padding:1rem"><strong>Crème</strong><div class="text-muted" style="font-size:.8rem">#F5F0E8</div></div></div>
+          <div class="card"><div style="height:110px;background:#1E1E1E"></div><div style="padding:1rem"><strong>Charbon</strong><div class="text-muted" style="font-size:.8rem">#1E1E1E</div></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Type -->
+    <section class="section section--tight">
+      <div class="container stack">
+        <div class="section-head"><div><span class="eyebrow">02 — Typography</span><h2>Playfair Display &amp; Inter</h2></div></div>
+        <h1>Display / H1</h1>
+        <h2>Heading / H2</h2>
+        <h3>Heading / H3</h3>
+        <p class="eyebrow">Eyebrow / Label</p>
+        <p class="lead">Lead paragraph — set in Inter at a comfortable measure for editorial copy.</p>
+        <p>Body — the everyday reading size, generous line-height for calm, legible paragraphs across devices.</p>
+      </div>
+    </section>
+
+    <!-- Buttons -->
+    <section class="section section--tight">
+      <div class="container stack">
+        <div class="section-head"><div><span class="eyebrow">03 — Actions</span><h2>Buttons</h2></div></div>
+        <div class="cluster">
+          <button class="btn btn--gold">Primary (Gold)</button>
+          <button class="btn">Primary (Noir)</button>
+          <button class="btn btn--outline">Outline</button>
+          <button class="btn btn--ghost">Ghost</button>
+          <button class="btn btn--sm">Small</button>
+          <button class="btn" disabled>Disabled</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Forms -->
+    <section class="section section--tight">
+      <div class="container stack" style="max-width:520px">
+        <div class="section-head"><div><span class="eyebrow">04 — Forms</span><h2>Inputs</h2></div></div>
+        <div class="field"><label for="ds-email">Email</label><input class="input" id="ds-email" type="email" placeholder="you@example.com" /><div class="field-hint">We never share your details.</div></div>
+        <div class="field"><label for="ds-qty">Quantity</label><select class="select" id="ds-qty"><option>1</option><option>2</option><option>3</option></select></div>
+        <button class="btn btn--gold btn--block">Continue</button>
+      </div>
+    </section>
+
+    <!-- Product card + placeholder -->
+    <section class="section section--tight">
+      <div class="container stack">
+        <div class="section-head"><div><span class="eyebrow">05 — Product</span><h2>Card &amp; media</h2></div></div>
+        <div class="grid grid--products">
+          <article class="card product-card">
+            <div class="product-card__media is-empty"><span class="badge">Featured</span><div class="media-placeholder"><div class="media-placeholder__inner"><div class="media-placeholder__mark">COSMAN</div><div class="media-placeholder__label">Photo coming</div></div></div></div>
+            <div class="product-card__body"><div class="product-card__meta">COSMAN</div><div class="product-card__name">Signature Babouche</div><div class="product-card__price">DH&nbsp;1,250.00 <span class="price--compare">DH&nbsp;1,600.00</span></div></div>
+          </article>
+          <article class="card product-card">
+            <div class="product-card__media is-empty"><div class="media-placeholder"><div class="media-placeholder__inner"><div class="media-placeholder__mark">COSMAN</div><div class="media-placeholder__label">Photo coming</div></div></div></div>
+            <div class="product-card__body"><div class="product-card__meta">COSMAN</div><div class="product-card__name">Desert Loafer</div><div class="product-card__price">DH&nbsp;980.00</div></div>
+          </article>
+          <article class="card product-card">
+            <div class="product-card__media is-empty"><div class="media-placeholder"><div class="media-placeholder__inner"><div class="media-placeholder__mark">COSMAN</div><div class="media-placeholder__label">Photo coming</div></div></div></div>
+            <div class="product-card__body"><div class="product-card__meta">COSMAN</div><div class="product-card__name">Atlas Chelsea</div><div class="product-card__price">DH&nbsp;1,420.00</div></div>
+          </article>
+        </div>
+        <p class="text-muted" style="font-size:.85rem">Card names/prices above are layout samples only — real products load from the API. Imagery uses an honest “Photo coming” placeholder until your photographs are added.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="site-footer"></div>
+  <script src="assets/js/api.js"></script>
+  <script src="assets/js/ui.js"></script>
+  <script>
+    window.COSMAN_UI.renderHeader('design-system.html');
+    window.COSMAN_UI.renderFooter();
+  </script>
+</body>
+</html>
