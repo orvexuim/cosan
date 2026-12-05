@@ -5,6 +5,7 @@ import { orderService } from './order.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { logger } from '../utils/logger.js';
 import config from '../config/env.js';
+import { isPaymentEnabled } from '../config/payments.js';
 import { D } from '../utils/money.js';
 import { CURRENCY } from '../config/currency.js';
 
@@ -32,6 +33,7 @@ export const paymentService = {
    * Stripe: Create Payment Intent
    */
   async createStripePaymentIntent(orderId, userId) {
+    if (!isPaymentEnabled('STRIPE')) throw new ApiError(403, 'Stripe payments are disabled');
     const order = await orderRepository.findById(orderId);
     if (!order) {
       throw new ApiError(404, 'Order not found');
@@ -123,6 +125,7 @@ export const paymentService = {
    * PayPal: Mock Create PayPal Order
    */
   async createPaypalOrder(orderId, userId) {
+    if (!isPaymentEnabled('PAYPAL')) throw new ApiError(403, 'PayPal payments are disabled');
     const order = await orderRepository.findById(orderId);
     if (!order) {
       throw new ApiError(404, 'Order not found');

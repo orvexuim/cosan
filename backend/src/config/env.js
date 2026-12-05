@@ -38,6 +38,11 @@ const envSchema = z.object({
   YOUCANPAY_BASE_URL: z.string().optional().default('https://youcanpay.com'),
   YOUCANPAY_SUCCESS_URL: z.string().optional().default(''),
   YOUCANPAY_ERROR_URL: z.string().optional().default(''),
+  CORS_ORIGIN: z.string().optional().default(''),
+  PAYMENT_COD_ENABLED: z.string().optional(),
+  PAYMENT_YOUCANPAY_ENABLED: z.string().optional(),
+  PAYMENT_STRIPE_ENABLED: z.string().optional(),
+  PAYMENT_PAYPAL_ENABLED: z.string().optional(),
 });
 
 const parseEnv = () => {
@@ -50,6 +55,16 @@ const parseEnv = () => {
 };
 
 const validatedEnv = parseEnv();
+
+if (validatedEnv.NODE_ENV === 'production') {
+  const problems = [];
+  const cors = (process.env.CORS_ORIGIN || '').trim();
+  if (!cors || cors.includes('*')) problems.push('CORS_ORIGIN must be an explicit allowlist (no wildcard)');
+  if (!validatedEnv.JWT_SECRET || validatedEnv.JWT_SECRET.length < 32) problems.push('JWT_SECRET must be >= 32 chars');
+  if (!validatedEnv.JWT_REFRESH_SECRET || validatedEnv.JWT_REFRESH_SECRET.length < 32) problems.push('JWT_REFRESH_SECRET must be >= 32 chars');
+  if (validatedEnv.JWT_SECRET === validatedEnv.JWT_REFRESH_SECRET) problems.push('JWT_SECRET and JWT_REFRESH_SECRET must differ');
+  if (problems.length) throw new Error('Insecure production configuration: ' + problems.join('; '));
+}
 
 export const config = {
   cors: {

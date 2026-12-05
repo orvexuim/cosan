@@ -4,6 +4,10 @@ import mockPrisma, { resetMockValues } from './helpers/mockDb.js';
 process.env.YOUCANPAY_PUBLIC_KEY='pub_test_key';
 process.env.YOUCANPAY_PRIVATE_KEY='pri_test_secret';
 process.env.YOUCANPAY_BASE_URL='https://youcanpay.test';
+process.env.PAYMENT_COD_ENABLED='true';
+process.env.PAYMENT_STRIPE_ENABLED='true';
+process.env.PAYMENT_PAYPAL_ENABLED='true';
+process.env.PAYMENT_YOUCANPAY_ENABLED='true';
 
 // Set NODE_ENV
 process.env.NODE_ENV = 'test';

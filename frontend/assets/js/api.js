@@ -95,7 +95,7 @@
   var api = {
     config: { origin: ORIGIN, base: BASE },
     store: store,
-    isAuthed: function () { return !!store.token; },
+    isAuthed: function () { return !!store.token; }, storeConfig: function () { return request('GET', '/store/config', { auth: false }); },
 
     auth: {
       login: function (email, password) {

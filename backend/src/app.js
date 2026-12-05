@@ -1,5 +1,7 @@
 import express from 'express';
 import { CURRENCY } from './config/currency.js';
+import { PAYMENTS } from './config/payments.js';
+import { getHealth } from './controllers/health.controller.js';
 import helmet from 'helmet';
 import cors from 'cors';
 import { corsOptions } from './config/cors.js';
@@ -77,10 +79,12 @@ app.get('/api/health', async (req, res) => {
   });
 });
 
+app.get('/api/health/ready', getHealth);
+
 // CSRF token endpoint (clients fetch this then send X-CSRF-Token header)
 // Public store configuration (single authoritative currency)
 app.get('/api/v1/store/config', (req, res) => {
-  res.status(200).json({ success: true, data: { currency: CURRENCY } });
+  res.status(200).json({ success: true, data: { currency: CURRENCY, payments: PAYMENTS } });
 });
 
 app.get('/api/v1/csrf-token', (req, res) => {

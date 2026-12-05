@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import ApiError from '../utils/ApiError.js';
 import cartService from './cart.service.js';
 import couponService from './coupon.service.js';
+import { isPaymentEnabled } from '../config/payments.js';
 import { D, round2, minDec } from '../utils/money.js';
 import { CURRENCY } from '../config/currency.js';
 
@@ -17,6 +18,9 @@ export class OrderService {
 
   async createOrder(userId, data) {
     const { shippingAddressId, paymentMethod, couponCode, notes } = data;
+    if (!isPaymentEnabled(paymentMethod)) {
+      throw new ApiError(400, 'This payment method is not available');
+    }
 
     // Get Cart
     const cart = await cartService.getCart(userId);

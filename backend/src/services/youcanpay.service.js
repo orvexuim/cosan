@@ -3,6 +3,7 @@ import { prisma } from '../config/database.js';
 import { ApiError } from '../utils/ApiError.js';
 import { logger } from '../utils/logger.js';
 import { CURRENCY } from '../config/currency.js';
+import { isPaymentEnabled } from '../config/payments.js';
 import { D } from '../utils/money.js';
 
 const BASE = process.env.YOUCANPAY_BASE_URL || 'https://youcanpay.com';
@@ -31,6 +32,7 @@ export const youcanpayService = {
 
   /** Create a hosted payment token for an order (server-side; private key never leaves server). */
   async createCheckout(orderId, userId) {
+    if (!isPaymentEnabled('YOUCANPAY')) throw new ApiError(403, 'YouCan Pay payments are disabled');
     if (!isConfigured()) throw new ApiError(503, 'YouCan Pay is not configured');
     const order = await prisma.order.findUnique({ where: { id: orderId } });
     if (!order) throw new ApiError(404, 'Order not found');
@@ -78,6 +80,7 @@ export const youcanpayService = {
 
   /** Handle a signed webhook idempotently and transaction-safely. */
   async handleWebhook(rawBody, signature) {
+    if (!isPaymentEnabled('YOUCANPAY')) throw new ApiError(403, 'YouCan Pay payments are disabled');
     if (!isConfigured()) throw new ApiError(503, 'YouCan Pay is not configured');
     if (!this.verifySignature(rawBody, signature)) throw new ApiError(401, 'Invalid signature');
 
@@ -131,6 +134,7 @@ export const youcanpayService = {
 
   /** Admin refund via YouCan Pay API (idempotent on a deterministic reference). */
   async refund(orderId, amount, reason = 'requested-by-customer', note) {
+    if (!isPaymentEnabled('YOUCANPAY')) throw new ApiError(403, 'YouCan Pay payments are disabled');
     if (!isConfigured()) throw new ApiError(503, 'YouCan Pay is not configured');
     const order = await prisma.order.findUnique({ where: { id: orderId } });
     if (!order) throw new ApiError(404, 'Order not found');

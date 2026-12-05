@@ -39,7 +39,7 @@
     if (!api.isAuthed()) { gate(); return; }
     UI.refreshCartCount();
 
-    var state = { cart: null, addresses: [], addressId: null, paymentMethod: 'CASH_ON_DELIVERY', showForm: false, placing: false };
+    var state = { cart: null, addresses: [], addressId: null, paymentMethod: 'CASH_ON_DELIVERY', showForm: false, placing: false, payments: null };
 
     function gate() {
       root.innerHTML = '<div class="empty-state" style="margin-top:2rem"><h1>Sign in to checkout</h1>' +
@@ -49,9 +49,11 @@
 
     function loadAll() {
       root.innerHTML = '<div class="checkout-layout"><div><div class="skeleton-line" style="width:40%"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--short"></div></div><div class="summary"><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--short"></div></div></div>';
-      Promise.all([api.cart.get(), api.users.addresses.list()]).then(function (res) {
+      Promise.all([api.cart.get(), api.users.addresses.list(), api.storeConfig().catch(function () { return null; })]).then(function (res) {
         state.cart = res[0];
         state.addresses = res[1] || [];
+        state.payments = (res[2] && res[2].payments) ? res[2].payments : { CASH_ON_DELIVERY: true, YOUCANPAY: false, PAYPAL: false, STRIPE: false };
+        if (!state.payments[state.paymentMethod]) state.paymentMethod = 'CASH_ON_DELIVERY';
         if (!state.cart || !state.cart.items || !state.cart.items.length) {
           root.innerHTML = '<div class="empty-state" style="margin-top:2rem"><h1>Your cart is empty</h1>' +
             '<p>Add something before checking out.</p><a class="btn btn--gold" href="shop.html">Shop footwear</a></div>';
@@ -112,10 +114,12 @@
           '<span><span class="pay-option__title">' + UI.esc(title) + ' <span class="pay-badge">' + (available ? 'Available' : 'Unavailable') + '</span></span>' +
           '<span class="pay-option__note">' + UI.esc(note) + '</span></span></label>';
       }
+      var P = state.payments || { CASH_ON_DELIVERY: true, YOUCANPAY: false };
+      var cod = P.CASH_ON_DELIVERY !== false;
+      var ycp = P.YOUCANPAY === true;
       return '<div class="pay-options">' +
-        opt('CASH_ON_DELIVERY', 'Cash on delivery', 'Pay in cash when your order arrives. Order is created now; payment is collected on delivery.', true) +
-        opt('YOUCANPAY', 'Pay online (YouCan Pay)', 'Secure card payment in MAD via YouCan Pay. You will enter card details in the provider form.', true) +
-        opt('PAYPAL', 'PayPal', 'PayPal is a sandbox/mock integration on the backend — not available for real payment.', false) +
+        opt('CASH_ON_DELIVERY', 'Cash on delivery', 'Pay in cash when your order arrives. Order is created now; payment is collected on delivery.', cod) +
+        opt('YOUCANPAY', 'Pay online (YouCan Pay)', ycp ? 'Secure card payment in MAD via YouCan Pay.' : 'Online card payment is implemented but disabled until the provider is approved.', ycp) +
         '</div>';
     }
 
@@ -135,7 +139,7 @@
               (state.showForm ? addressForm() : '') +
             '</section>' +
             '<section><h2>Payment</h2>' + paymentOptions() +
-              '<p class="section-note" style="margin-top:.75rem">Cash on delivery is available now. Online card payment uses YouCan Pay (MAD) and requires provider configuration; if unavailable, your order is saved with payment status <strong>Pending</strong>. The backend never marks an order paid without verified provider confirmation.</p>' +
+              '<p class="section-note" style="margin-top:.75rem">Cash on delivery is the only payment method available at launch. Online card payment is implemented but disabled until the provider is approved. Orders are never marked paid without verified provider confirmation.</p>' +
             '</section>' +
           '</div>' +
           '<aside class="summary"><h2 style="margin-top:0">Order summary</h2>' +
@@ -196,6 +200,8 @@
     function placeOrder() {
       if (state.placing) return;
       if (!state.addressId) { UI.toast('Please select or add a shipping address'); return; }
+      var _P = state.payments || { CASH_ON_DELIVERY: true };
+      if (!_P[state.paymentMethod]) { UI.toast('That payment method is not available'); return; }
       var items = (state.cart.items || []).map(function (i) {
         return { productId: i.productId, productVariantId: i.productVariantId || undefined, quantity: i.quantity };
       });
