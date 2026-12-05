@@ -33,6 +33,11 @@ const envSchema = z.object({
   PAYPAL_CLIENT_ID: z.string(),
   PAYPAL_CLIENT_SECRET: z.string(),
   PAYPAL_MODE: z.enum(['sandbox', 'live']).default('sandbox'),
+  YOUCANPAY_PUBLIC_KEY: z.string().optional().default(''),
+  YOUCANPAY_PRIVATE_KEY: z.string().optional().default(''),
+  YOUCANPAY_BASE_URL: z.string().optional().default('https://youcanpay.com'),
+  YOUCANPAY_SUCCESS_URL: z.string().optional().default(''),
+  YOUCANPAY_ERROR_URL: z.string().optional().default(''),
 });
 
 const parseEnv = () => {

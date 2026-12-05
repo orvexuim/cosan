@@ -27,6 +27,7 @@ enum PaymentMethod {
   STRIPE
   PAYPAL
   CASH_ON_DELIVERY
+  YOUCANPAY
 }
 
 enum PaymentStatus {
@@ -226,6 +227,8 @@ model Order {
   paymentStatus         PaymentStatus @default(PENDING)
   stripePaymentIntentId String?
   paypalOrderId         String?
+  paymentProviderRef    String?
+  paymentTransactionId  String?
   trackingNumber        String?
   carrier               String?
   notes                 String?
@@ -235,6 +238,7 @@ model Order {
   coupon                Coupon?       @relation(fields: [couponId], references: [id], onDelete: SetNull)
   shippingAddress       Address?      @relation(fields: [shippingAddressId], references: [id], onDelete: SetNull)
   items                 OrderItem[]
+  refunds               Refund[]
 
   @@map("orders")
 }
@@ -302,6 +306,38 @@ model Notification {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@map("notifications")
+}
+
+
+model WebhookEvent {
+  id          String   @id @default(uuid())
+  provider    String
+  eventId     String
+  type        String
+  orderId     String?
+  payloadHash String?
+  createdAt   DateTime @default(now())
+
+  @@unique([provider, eventId])
+  @@map("webhook_events")
+}
+
+model Refund {
+  id          String   @id @default(uuid())
+  orderId     String
+  provider    String
+  providerRef String?
+  reference   String   @unique
+  amount      Decimal  @db.Decimal(10, 2)
+  currency    String   @default("MAD")
+  status      String   @default("pending")
+  reason      String?
+  note        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  order       Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@map("refunds")
 }
 
 // Append-only audit trail for sensitive actions (admin, auth, orders).

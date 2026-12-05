@@ -114,7 +114,7 @@
       }
       return '<div class="pay-options">' +
         opt('CASH_ON_DELIVERY', 'Cash on delivery', 'Pay in cash when your order arrives. Order is created now; payment is collected on delivery.', true) +
-        opt('STRIPE', 'Card (Stripe)', STRIPE_PK ? 'Card payments are configured.' : 'Requires a Stripe publishable key and Stripe.js — not configured in this environment. Not available.', !!STRIPE_PK) +
+        opt('YOUCANPAY', 'Pay online (YouCan Pay)', 'Secure card payment in MAD via YouCan Pay. You will enter card details in the provider form.', true) +
         opt('PAYPAL', 'PayPal', 'PayPal is a sandbox/mock integration on the backend — not available for real payment.', false) +
         '</div>';
     }
@@ -135,7 +135,7 @@
               (state.showForm ? addressForm() : '') +
             '</section>' +
             '<section><h2>Payment</h2>' + paymentOptions() +
-              '<p class="section-note" style="margin-top:.75rem">Card and PayPal are shown for transparency but are not available in this environment. Orders placed now are recorded with payment status <strong>Pending</strong>; the backend never marks an order paid without provider confirmation.</p>' +
+              '<p class="section-note" style="margin-top:.75rem">Cash on delivery is available now. Online card payment uses YouCan Pay (MAD) and requires provider configuration; if unavailable, your order is saved with payment status <strong>Pending</strong>. The backend never marks an order paid without verified provider confirmation.</p>' +
             '</section>' +
           '</div>' +
           '<aside class="summary"><h2 style="margin-top:0">Order summary</h2>' +
@@ -209,7 +209,8 @@
         paymentMethod: state.paymentMethod
       }).then(function (order) {
         UI.setCartCount(0);
-        showConfirmation(order);
+        if (state.paymentMethod === 'YOUCANPAY') { startYouCanPay(order); }
+        else { showConfirmation(order); }
       }).catch(function (err) {
         state.placing = false; btn.disabled = false; btn.textContent = 'Place order';
         if (err.status === 401) { api.store.clear(); gate(); return; }
@@ -237,6 +238,61 @@
             '<a class="btn btn--ghost" href="shop.html">Continue shopping</a>' +
           '</div>' +
         '</div>';
+    }
+
+    function startYouCanPay(order) {
+      if (!api.payments || !api.payments.youcanpayCheckout) { showConfirmation(order); return; }
+      api.payments.youcanpayCheckout(order.id).then(function (session) {
+        renderYouCanPayForm(order, session);
+      }).catch(function (err) {
+        if (err.status === 503) { UI.toast('Online payment is not configured yet'); }
+        else { UI.toast(err.message || 'Could not start online payment'); }
+        showConfirmation(order);
+      });
+    }
+
+    function renderYouCanPayForm(order, session) {
+      root.innerHTML = '<div class="summary" style="max-width:560px;margin:1.5rem auto">' +
+        '<p class="eyebrow">Secure payment</p><h1>Pay ' + UI.money(order.totalAmount) + '</h1>' +
+        '<p class="section-note">You are paying with YouCan Pay. Enter your card details below. Order <strong>' + UI.esc(order.orderNumber) + '</strong> is confirmed only after the provider verifies payment.</p>' +
+        '<div id="ycp-container"></div><p class="section-note" id="ycp-status">Loading secure form…</p>' +
+        '<div class="row-actions" style="margin-top:1rem"><a class="btn btn--ghost" href="account.html?tab=orders">View my orders</a></div></div>';
+      loadYp(function () {
+        try {
+          var ycPay = new window.YCPay(session.publicKey, { formContainer: '#ycp-container' });
+          ycPay.renderAvailableGateways();
+          var st = document.getElementById('ycp-status'); if (st) st.textContent = '';
+          ycPay.pay(session.tokenId).then(function () {
+            var s2 = document.getElementById('ycp-status'); if (s2) s2.textContent = 'Verifying payment…';
+            pollPaid(order.id, 0);
+          }).catch(function () {
+            var s2 = document.getElementById('ycp-status'); if (s2) s2.textContent = 'Payment was not completed. Your order is saved as pending.';
+          });
+        } catch (e) {
+          var s2 = document.getElementById('ycp-status'); if (s2) s2.textContent = 'Payment form could not load. Your order is saved as pending.';
+        }
+      }, function () {
+        var s2 = document.getElementById('ycp-status'); if (s2) s2.textContent = 'Could not load the secure payment form. Your order is saved as pending.';
+      });
+    }
+
+    function loadYp(ok, fail) {
+      if (window.YCPay) return ok();
+      var sc = document.createElement('script');
+      sc.src = 'https://youcanpay.com/js/ycpay.js';
+      sc.onload = ok; sc.onerror = fail;
+      document.head.appendChild(sc);
+    }
+
+    function pollPaid(orderId, n) {
+      api.orders.get(orderId).then(function (o) {
+        if (o && o.paymentStatus === 'PAID') { showConfirmation(o); return; }
+        if (n >= 20) { showConfirmation(o); return; }
+        setTimeout(function () { pollPaid(orderId, n + 1); }, 3000);
+      }).catch(function () {
+        if (n >= 20) { UI.toast('Could not verify payment yet'); return; }
+        setTimeout(function () { pollPaid(orderId, n + 1); }, 3000);
+      });
     }
 
     loadAll();

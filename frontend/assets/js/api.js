@@ -163,6 +163,7 @@
     payments: {
       stripeIntent: function (orderId) { return request('POST', '/payments/stripe/intent', { body: { orderId: orderId } }); },
       paypalCreate: function (orderId) { return request('POST', '/payments/paypal/create', { body: { orderId: orderId } }); },
+      youcanpayCheckout: function (orderId) { return request('POST', '/payments/youcanpay/checkout', { body: { orderId: orderId } }); },
       paypalCapture: function (orderId, paypalOrderId) { return request('POST', '/payments/paypal/capture', { body: { orderId: orderId, paypalOrderId: paypalOrderId } }); }
     },
 

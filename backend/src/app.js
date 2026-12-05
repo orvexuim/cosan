@@ -36,6 +36,7 @@ app.use(compression());
 // Parse JSON and URL-encoded bodies
 // Stripe webhooks need the raw body for signature verification (before JSON parsing)
 app.use('/api/v1/payments/stripe/webhook', express.raw({ type: 'application/json' }));
+app.use('/api/v1/payments/youcanpay/webhook', express.raw({ type: 'application/json' }));
 
 app.use(express.json({ limit: '10kb' }));
 app.use(express.urlencoded({ extended: true, limit: '10kb' }));

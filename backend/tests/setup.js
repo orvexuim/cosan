@@ -1,6 +1,9 @@
 import { jest } from '@jest/globals';
 import { Decimal as mockDecimal } from '@prisma/client/runtime/library';
 import mockPrisma, { resetMockValues } from './helpers/mockDb.js';
+process.env.YOUCANPAY_PUBLIC_KEY='pub_test_key';
+process.env.YOUCANPAY_PRIVATE_KEY='pri_test_secret';
+process.env.YOUCANPAY_BASE_URL='https://youcanpay.test';
 
 // Set NODE_ENV
 process.env.NODE_ENV = 'test';

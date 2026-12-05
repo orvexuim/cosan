@@ -1,4 +1,5 @@
 import { asyncHandler } from '../utils/asyncHandler.js';
+import { youcanpayService } from '../services/youcanpay.service.js';
 import { successResponse } from '../utils/ApiResponse.js';
 import paymentService from '../services/payment.service.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -33,4 +34,24 @@ export const refundPayment = asyncHandler(async (req, res) => {
   const { orderId } = req.body;
   const result = await paymentService.refundPayment(orderId, req.user.id, req.user.role);
   return successResponse(res, { data: result, message: 'Payment refunded' });
+});
+
+export const createYouCanPayCheckout = asyncHandler(async (req, res) => {
+  const { orderId } = req.body || {};
+  if (!orderId || typeof orderId !== 'string') throw new ApiError(400, 'orderId is required');
+  const data = await youcanpayService.createCheckout(orderId, req.user.id);
+  return res.status(200).json(successResponse(data, 'YouCan Pay checkout created'));
+});
+
+export const youcanpayWebhook = asyncHandler(async (req, res) => {
+  const signature = req.headers['x-youcanpay-signature'];
+  const result = await youcanpayService.handleWebhook(req.body, signature);
+  return res.status(200).json({ received: true, ...result });
+});
+
+export const refundYouCanPay = asyncHandler(async (req, res) => {
+  const { orderId, amount, reason, note } = req.body || {};
+  if (!orderId || amount === undefined) throw new ApiError(400, 'orderId and amount are required');
+  const result = await youcanpayService.refund(orderId, amount, reason, note);
+  return res.status(200).json(successResponse(result.refund, result.duplicate ? 'Refund already processed' : 'Refund created'));
 });
