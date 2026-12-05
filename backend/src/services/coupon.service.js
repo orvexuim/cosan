@@ -1,4 +1,5 @@
 import { couponRepository } from '../repositories/coupon.repository.js';
+import { D, minDec } from '../utils/money.js';
 import { ApiError } from '../utils/ApiError.js';
 
 export const couponService = {
@@ -19,24 +20,23 @@ export const couponService = {
   async applyCoupon(code, subtotal) {
     const coupon = await this.validateCoupon(code, subtotal);
     
-    let discount = 0;
+    const sub = D(subtotal);
+    let discount = D(0);
     if (coupon.type === 'PERCENTAGE') {
-      discount = (subtotal * coupon.value) / 100;
-      if (coupon.maxDiscount && discount > coupon.maxDiscount) {
-        discount = coupon.maxDiscount;
+      discount = sub.mul(D(coupon.value)).div(100);
+      if (coupon.maxDiscount) {
+        discount = minDec(discount, coupon.maxDiscount);
       }
     } else if (coupon.type === 'FIXED_AMOUNT') {
-      discount = coupon.value;
+      discount = D(coupon.value);
     }
 
-    if (discount > subtotal) {
-      discount = subtotal;
-    }
+    discount = minDec(discount, sub);
 
     return {
       coupon,
       discount,
-      newSubtotal: subtotal - discount,
+      newSubtotal: sub.sub(discount),
     };
   },
 

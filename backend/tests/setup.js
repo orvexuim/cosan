@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { Decimal as mockDecimal } from '@prisma/client/runtime/library';
 import mockPrisma, { resetMockValues } from './helpers/mockDb.js';
 
 // Set NODE_ENV
@@ -26,7 +27,8 @@ process.env.APP_URL = 'http://localhost:5001';
 // Mock Modules
 jest.mock('@prisma/client', () => {
   return {
-    PrismaClient: jest.fn().mockImplementation(() => mockPrisma)
+    PrismaClient: jest.fn().mockImplementation(() => mockPrisma),
+    Prisma: { Decimal: mockDecimal }
   };
 });
 

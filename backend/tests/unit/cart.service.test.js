@@ -165,9 +165,9 @@ describe('CartService Unit Tests', () => {
 
       const result = await cartService.applyCoupon('user-123', 'COSMANSPRING10');
 
-      expect(result.subtotal).toBe(200.0);
-      expect(result.discount).toBe(20.0);
-      expect(result.total).toBe(180.0);
+      expect(Number(result.subtotal)).toBe(200);
+      expect(Number(result.discount)).toBe(20);
+      expect(Number(result.total)).toBe(180);
     });
 
     it('should throw ApiError if cart is empty', async () => {

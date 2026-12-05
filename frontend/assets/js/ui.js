@@ -4,12 +4,12 @@
 (function () {
   'use strict';
 
-  var CURRENCY = (window.COSMAN_CURRENCY) || { symbol: 'DH', code: 'MAD' };
+  var CURRENCY = (window.COSMAN_CURRENCY) || { symbol: 'DH', code: 'MAD', locale: 'en-MA' };
 
   function money(amount) {
     var n = Number(amount);
     if (!isFinite(n)) return '';
-    var s = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+    var s = new Intl.NumberFormat(CURRENCY.locale || 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
     return CURRENCY.symbol + '\u00A0' + s;
   }
 
@@ -30,10 +30,10 @@
     if (!p) return '';
     var href = 'product.html?slug=' + encodeURIComponent(p.slug || p.id);
     var hasImg = !!(p.mainImage && /^https?:\/\//.test(p.mainImage));
-    var compare = (p.compareAtPrice && p.compareAtPrice > p.price)
+    var compare = (p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price))
       ? '<span class="price--compare">' + money(p.compareAtPrice) + '</span>' : '';
     var badge = p.isFeatured ? '<span class="badge">Featured</span>'
-      : (p.compareAtPrice && p.compareAtPrice > p.price ? '<span class="badge">Sale</span>' : '');
+      : (p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price) ? '<span class="badge">Sale</span>' : '');
     return '<article class="card product-card">' +
       '<a class="product-card__media' + (hasImg ? '' : ' is-empty') + '" href="' + href + '">' + badge +
         placeholder('Photo coming') +
@@ -154,9 +154,21 @@
     }).catch(function () {});
   }
 
+  function syncCurrency() {
+    try {
+      var base = window.COSMAN && window.COSMAN.config && window.COSMAN.config.BASE;
+      if (!base) return;
+      fetch(base + '/store/config').then(function (r) { return r.json(); }).then(function (j) {
+        var c = j && j.data && j.data.currency;
+        if (c && c.code) { CURRENCY = c; window.COSMAN_UI.currency = CURRENCY; }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
   window.COSMAN_UI = {
     money: money, esc: esc, placeholder: placeholder, productCard: productCard,
     renderHeader: renderHeader, renderFooter: renderFooter, toast: toast,
     setCartCount: setCartCount, refreshCartCount: refreshCartCount, currency: CURRENCY
   };
+  syncCurrency();
 })();

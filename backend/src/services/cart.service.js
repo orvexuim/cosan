@@ -1,6 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import ApiError from '../utils/ApiError.js';
 import couponService from './coupon.service.js';
+import { D, minDec } from '../utils/money.js';
 
 const prisma = new PrismaClient();
 
@@ -56,7 +57,7 @@ export class CartService {
         throw new ApiError(400, 'Product variant is out of stock / insufficient stock');
       }
 
-      price = product.price + variant.priceAdjustment;
+      price = D(product.price).add(D(variant.priceAdjustment));
     }
 
     const cart = await this.getCart(userId);
@@ -134,27 +135,27 @@ export class CartService {
       throw new ApiError(400, 'Cannot apply coupon to an empty cart');
     }
 
-    const subtotal = cart.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    const subtotal = cart.items.reduce((sum, item) => sum.add(D(item.price).mul(item.quantity)), D(0));
 
     const coupon = await couponService.validateCoupon(couponCode, subtotal);
 
-    let discount = 0;
+    let discount = D(0);
     if (coupon.type === 'PERCENTAGE') {
-      discount = (subtotal * coupon.value) / 100;
+      discount = subtotal.mul(D(coupon.value)).div(100);
       if (coupon.maxDiscount) {
-        discount = Math.min(discount, coupon.maxDiscount);
+        discount = minDec(discount, coupon.maxDiscount);
       }
     } else if (coupon.type === 'FIXED_AMOUNT') {
-      discount = coupon.value;
+      discount = D(coupon.value);
     }
 
-    discount = Math.min(discount, subtotal);
+    discount = minDec(discount, subtotal);
 
     return {
       coupon,
       subtotal,
       discount,
-      total: subtotal - discount
+      total: subtotal.sub(discount)
     };
   }
 }

@@ -20,3 +20,6 @@ base44/
 # Local env files (never commit secrets)
 .env
 **/.env
+
+# Internal agent workspace (never commit)
+conversations/

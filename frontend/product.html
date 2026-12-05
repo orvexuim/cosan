@@ -117,7 +117,7 @@
       }
 
       var stars = p.rating ? '★★★★★'.slice(0, Math.round(p.rating)) : '';
-      var compare = (p.compareAtPrice && p.compareAtPrice > p.price) ? '<span class="price--compare">' + UI.money(p.compareAtPrice) + '</span>' : '';
+      var compare = (p.compareAtPrice && Number(p.compareAtPrice) > Number(p.price)) ? '<span class="price--compare">' + UI.money(p.compareAtPrice) + '</span>' : '';
 
       root.innerHTML =
         '<div class="product-layout">' + gallery +
@@ -166,7 +166,7 @@
       function updatePriceStock() {
         var v = currentVariant();
         var adj = v && v.priceAdjustment ? v.priceAdjustment : 0;
-        document.getElementById('price').innerHTML = UI.money(p.price + adj) + ' ' + compare;
+        document.getElementById('price').innerHTML = UI.money(Number(p.price) + Number(adj)) + ' ' + compare;
         var note = document.getElementById('stock-note');
         var qty = document.getElementById('qty');
         var add = document.getElementById('add-to-cart');

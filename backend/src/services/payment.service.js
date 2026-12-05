@@ -5,11 +5,27 @@ import { orderService } from './order.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { logger } from '../utils/logger.js';
 import config from '../config/env.js';
+import { D } from '../utils/money.js';
+import { CURRENCY } from '../config/currency.js';
 
 // Initialize Stripe (fallback dummy key for build checks if env is missing)
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY || 'sk_test_dummy', {
   apiVersion: '2023-10-16',
 });
+
+/**
+ * Compute the Stripe charge for an order using the order's stored currency.
+ * Never converts currencies: if the provider cannot charge the order currency,
+ * it fails loudly instead of silently charging a different one.
+ */
+export function computeStripeCharge(order) {
+  const currency = String(order.currency || CURRENCY.code).toLowerCase();
+  if (currency === 'mad') {
+    throw new ApiError(400, 'Stripe does not support charging in MAD. Card payments are disabled; no currency conversion was performed.');
+  }
+  const amountInCents = D(order.totalAmount).mul(100).round().toNumber();
+  return { amountInCents, currency };
+}
 
 export const paymentService = {
   /**
@@ -29,16 +45,16 @@ export const paymentService = {
       throw new ApiError(400, 'Order is already paid');
     }
 
-    // Stripe expects amount in cents
-    const amountInCents = Math.round(order.totalAmount * 100);
+    const { amountInCents, currency } = computeStripeCharge(order);
 
     const paymentIntent = await stripe.paymentIntents.create({
       amount: amountInCents,
-      currency: 'usd',
+      currency,
       metadata: {
         orderId,
         orderNumber: order.orderNumber,
         userId,
+        currency: order.currency,
       },
     });
 
@@ -126,10 +142,13 @@ export const paymentService = {
       },
     });
 
+    // NOTE: this is a MOCK — no real PayPal transaction occurs.
     return {
       paypalOrderId,
       orderId,
       totalAmount: order.totalAmount,
+      currency: order.currency,
+      mock: true,
     };
   },
 

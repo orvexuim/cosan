@@ -3,8 +3,24 @@ import { cache as redis } from '../config/redis.js';
 import { ApiError } from '../utils/ApiError.js';
 import { slugify } from '../utils/slugify.js';
 import { logger } from '../utils/logger.js';
+import { D, round2 } from '../utils/money.js';
 
 const CACHE_TTL = 300; // 5 minutes
+
+
+// Normalize monetary inputs to exact Decimal(2dp) before persistence.
+function normalizeMoney(data) {
+  const out = { ...data };
+  if (out.price !== undefined) out.price = round2(out.price);
+  if (out.compareAtPrice !== undefined) out.compareAtPrice = out.compareAtPrice === null ? null : round2(out.compareAtPrice);
+  if (Array.isArray(out.variants)) {
+    out.variants = out.variants.map((v) => ({
+      ...v,
+      ...(v.priceAdjustment !== undefined ? { priceAdjustment: round2(v.priceAdjustment) } : {}),
+    }));
+  }
+  return out;
+}
 
 export const ProductService = {
   /**
@@ -132,7 +148,7 @@ export const ProductService = {
     }
 
     const product = await ProductRepository.create({
-      ...data,
+      ...normalizeMoney(data),
       slug
     });
 
@@ -149,7 +165,7 @@ export const ProductService = {
       throw new ApiError(404, 'Product not found');
     }
 
-    const updateData = { ...data };
+    const updateData = normalizeMoney({ ...data });
     if (data.name) {
       updateData.slug = slugify(data.name);
       

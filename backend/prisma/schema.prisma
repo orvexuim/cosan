@@ -122,8 +122,8 @@ model Product {
   name           String
   slug           String              @unique
   description    String
-  price          Float
-  compareAtPrice Float?
+  price          Decimal             @db.Decimal(10, 2)
+  compareAtPrice Decimal?            @db.Decimal(10, 2)
   sku            String              @unique
   categoryId     String?
   brand          String              @default("COSMAN")
@@ -164,7 +164,7 @@ model ProductVariant {
   colorHex        String
   sku             String     @unique
   stock           Int        @default(0)
-  priceAdjustment Float      @default(0.0)
+  priceAdjustment Decimal    @default(0.00) @db.Decimal(10, 2)
   isActive        Boolean    @default(true)
   product         Product    @relation(fields: [productId], references: [id], onDelete: Cascade)
   cartItems       CartItem[]
@@ -189,7 +189,7 @@ model CartItem {
   productId        String
   productVariantId String?
   quantity         Int             @default(1)
-  price            Float
+  price            Decimal         @db.Decimal(10, 2)
   cart             Cart            @relation(fields: [cartId], references: [id], onDelete: Cascade)
   product          Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
   variant          ProductVariant? @relation(fields: [productVariantId], references: [id], onDelete: SetNull)
@@ -214,11 +214,12 @@ model Order {
   userId                String?
   orderNumber           String        @unique
   status                OrderStatus   @default(PENDING)
-  totalAmount           Float
-  subtotal              Float
-  discount              Float         @default(0.0)
-  taxAmount             Float         @default(0.0)
-  shippingCost          Float         @default(0.0)
+  totalAmount           Decimal       @db.Decimal(10, 2)
+  subtotal              Decimal       @db.Decimal(10, 2)
+  discount              Decimal       @default(0.00) @db.Decimal(10, 2)
+  taxAmount             Decimal       @default(0.00) @db.Decimal(10, 2)
+  shippingCost          Decimal       @default(0.00) @db.Decimal(10, 2)
+  currency              String        @default("MAD")
   couponId              String?
   shippingAddressId     String?
   paymentMethod         PaymentMethod @default(CASH_ON_DELIVERY)
@@ -248,7 +249,7 @@ model OrderItem {
   size             String?
   color            String?
   quantity         Int
-  price            Float
+  price            Decimal  @db.Decimal(10, 2)
   order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
 
   @@map("order_items")
@@ -274,9 +275,9 @@ model Coupon {
   id         String     @id @default(uuid())
   code       String     @unique
   type       CouponType
-  value      Float
-  minAmount  Float      @default(0.0)
-  maxDiscount Float?
+  value      Decimal    @db.Decimal(10, 2)
+  minAmount  Decimal    @default(0.00) @db.Decimal(10, 2)
+  maxDiscount Decimal?  @db.Decimal(10, 2)
   usageLimit Int?
   usedCount  Int        @default(0)
   isActive   Boolean    @default(true)

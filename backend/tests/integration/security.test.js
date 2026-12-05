@@ -48,9 +48,9 @@ describe('Security: IDOR / price manipulation / payment state', () => {
 
     const data = mockPrisma.order.create.mock.calls[0][0].data;
     // subtotal 249.99, shipping 15 (<=300), tax 10% => 289.99 ; client values ignored
-    expect(data.subtotal).toBeCloseTo(249.99, 2);
-    expect(data.totalAmount).toBeCloseTo(289.99, 2);
-    expect(data.totalAmount).not.toBeCloseTo(0.01, 2);
+    expect(Number(data.subtotal)).toBeCloseTo(249.99, 2);
+    expect(Number(data.totalAmount)).toBeCloseTo(289.99, 2);
+    expect(Number(data.totalAmount)).not.toBeCloseTo(0.01, 2);
   });
 
   it('rejects payment on an already-paid order (400)', async () => {

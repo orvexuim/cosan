@@ -2,6 +2,8 @@ import { PrismaClient } from '@prisma/client';
 import ApiError from '../utils/ApiError.js';
 import cartService from './cart.service.js';
 import couponService from './coupon.service.js';
+import { D, round2, minDec } from '../utils/money.js';
+import { CURRENCY } from '../config/currency.js';
 
 const prisma = new PrismaClient();
 
@@ -46,30 +48,32 @@ export class OrderService {
       throw new ApiError(404, 'Shipping address not found');
     }
 
-    // Calculate subtotal
-    const subtotal = cart.items.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    // Calculate subtotal with exact decimal arithmetic (MAD)
+    const subtotal = cart.items.reduce((sum, item) => sum.add(D(item.price).mul(item.quantity)), D(0));
 
     // Apply Coupon if present
-    let discount = 0.0;
+    let discount = D(0);
     let couponId = null;
     if (couponCode) {
       const coupon = await couponService.validateCoupon(couponCode, subtotal);
       couponId = coupon.id;
-      
+
       if (coupon.type === 'PERCENTAGE') {
-        discount = (subtotal * coupon.value) / 100;
+        discount = subtotal.mul(D(coupon.value)).div(100);
         if (coupon.maxDiscount) {
-          discount = Math.min(discount, coupon.maxDiscount);
+          discount = minDec(discount, coupon.maxDiscount);
         }
       } else if (coupon.type === 'FIXED_AMOUNT') {
-        discount = coupon.value;
+        discount = D(coupon.value);
       }
-      discount = Math.min(discount, subtotal);
+      discount = minDec(discount, subtotal);
     }
+    discount = round2(discount);
 
-    const shippingCost = subtotal - discount > 300 ? 0.0 : 15.0; // Free shipping on orders > 300
-    const taxAmount = parseFloat(((subtotal - discount) * 0.1).toFixed(2)); // 10% VAT
-    const totalAmount = parseFloat((subtotal - discount + shippingCost + taxAmount).toFixed(2));
+    const currency = CURRENCY.code; // server-side only; never from client
+    const shippingCost = subtotal.sub(discount).gt(300) ? D(0) : D(15); // Free shipping on orders > 300
+    const taxAmount = round2(subtotal.sub(discount).mul(D('0.1'))); // 10% VAT
+    const totalAmount = round2(subtotal.sub(discount).add(shippingCost).add(taxAmount));
 
     const orderNumber = this.generateOrderNumber();
 
@@ -113,6 +117,7 @@ export class OrderService {
           shippingCost,
           taxAmount,
           totalAmount,
+          currency,
           couponId,
           shippingAddressId,
           paymentMethod,
@@ -127,7 +132,7 @@ export class OrderService {
               size: item.variant?.size || null,
               color: item.variant?.color || null,
               quantity: item.quantity,
-              price: item.price
+              price: D(item.price)
             }))
           }
         },

@@ -1,3 +1,5 @@
+import { D } from '../utils/money.js';
+import { CURRENCY } from '../config/currency.js';
 import { prisma } from '../config/database.js';
 
 export const couponRepository = {
@@ -108,10 +110,10 @@ export const couponRepository = {
       return { valid: false, message: 'Coupon usage limit reached' };
     }
 
-    if (subtotal < coupon.minAmount) {
+    if (D(subtotal).lt(D(coupon.minAmount))) {
       return {
         valid: false,
-        message: `Minimum order amount of $${coupon.minAmount} is required for this coupon`,
+        message: `Minimum order amount of ${CURRENCY.symbol} ${coupon.minAmount} is required for this coupon`,
       };
     }
 
