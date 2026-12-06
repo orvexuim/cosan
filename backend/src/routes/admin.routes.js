@@ -3,13 +3,15 @@ import { authenticate, authorize } from '../middlewares/auth.js';
 import {
   getAllUsers, getUserById, updateUserRole, toggleUserActive,
   getDashboardStats, getSalesAnalytics, getTopProducts, getTopCustomers,
-  getOrderStats, getRevenueByPaymentMethod
+  getOrderStats, getRevenueByPaymentMethod, getAdminProducts, getAdminCustomers
 } from '../controllers/admin.controller.js';
 
 const router = Router();
 
 router.use(authenticate, authorize('ADMIN'));
 
+router.get('/products', getAdminProducts);
+router.get('/customers', getAdminCustomers);
 router.get('/users', getAllUsers);
 router.get('/users/:id', getUserById);
 router.put('/users/:id/role', updateUserRole);

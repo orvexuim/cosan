@@ -4,296 +4,35 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Admin — COSMAN</title>
-  <meta name="robots" content="noindex" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="assets/css/design-system.css" />
-  <link rel="stylesheet" href="assets/css/pages.css" />
+  <link rel="stylesheet" href="assets/css/admin.css" />
 </head>
-<body>
-  <div id="site-header"></div>
-  <main>
-    <div class="container">
-      <div class="page-head" style="border:0"><p class="eyebrow">Console</p><h1>Admin Dashboard</h1></div>
-      <div id="admin-root" aria-live="polite"></div>
+<body class="a-body">
+  <div class="a-shell" id="a-shell">
+    <aside class="a-side" aria-label="Admin navigation">
+      <div class="a-brand">
+        <span class="a-brand__mark">C</span>
+        <span class="a-brand__text"><span class="a-brand__name">COSMAN</span><br /><span class="a-brand__sub">Admin Console</span></span>
+      </div>
+      <nav class="a-nav" id="a-nav"></nav>
+      <div class="a-side__foot">MAD · COD only</div>
+    </aside>
+    <div class="a-main">
+      <header class="a-top">
+        <button class="a-burger" id="a-burger" aria-label="Toggle navigation">☰</button>
+        <h1 class="a-top__title" id="a-title">Overview</h1>
+        <span class="a-top__spacer"></span>
+        <span class="a-pill" id="a-user">—</span>
+        <button class="a-btn a-btn--ghost" id="a-signout">Sign out</button>
+      </header>
+      <main class="a-content" id="a-content" aria-live="polite"></main>
     </div>
-  </main>
-  <div id="site-footer"></div>
-
+  </div>
   <script src="assets/js/api.js"></script>
   <script src="assets/js/ui.js"></script>
-  <script>
-  (function () {
-    'use strict';
-    var UI = window.COSMAN_UI, api = window.COSMAN;
-    var root = document.getElementById('admin-root');
-    UI.renderHeader('admin.html');
-    UI.renderFooter();
-
-    var STATUSES = ['PENDING', 'PAID', 'PROCESSING', 'SHIPPED', 'DELIVERED', 'CANCELLED', 'REFUNDED'];
-    var ROLES = ['CUSTOMER', 'ADMIN', 'MODERATOR'];
-
-    if (!api.isAuthed()) {
-      root.innerHTML = '<div class="empty-state"><h1>Sign in required</h1><a class="btn btn--gold" href="auth.html?next=admin.html">Sign in</a></div>';
-      return;
-    }
-    var me = api.store.user || {};
-    if (me.role !== 'ADMIN') {
-      root.innerHTML = '<div class="alert alert--error" role="alert">You do not have access to the admin dashboard. Admin role required.</div>';
-      return;
-    }
-
-    var active = 'overview';
-    root.innerHTML = '<div class="account-layout"><nav class="account-nav" aria-label="Admin sections">' +
-      '<button data-tab="overview">Overview</button><button data-tab="orders">Orders</button><button data-tab="products">Products</button>' +
-      '<button data-tab="categories">Categories</button><button data-tab="users">Users</button></nav><section id="panel"></section></div>';
-
-    Array.prototype.forEach.call(root.querySelectorAll('[data-tab]'), function (b) {
-      b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); });
-    });
-
-    function setTab(t) {
-      active = t;
-      Array.prototype.forEach.call(root.querySelectorAll('[data-tab]'), function (b) { b.classList.toggle('is-active', b.getAttribute('data-tab') === t); });
-      if (t === 'overview') renderOverview();
-      else if (t === 'orders') renderOrders(1);
-      else if (t === 'products') renderProducts(1);
-      else if (t === 'categories') renderCategories();
-      else renderUsers(1);
-    }
-
-    function panel() { return document.getElementById('panel'); }
-    function skeleton() { return '<div class="skeleton-line" style="width:40%"></div><div class="skeleton-line"></div><div class="skeleton-line skeleton-line--short"></div>'; }
-    function errBox(msg, retry) { return '<div class="alert alert--error" role="alert">' + UI.esc(msg) + (retry ? ' <button class="btn btn--sm btn--ghost" id="retry">Retry</button>' : '') + '</div>'; }
-    function handleErr(err, retryFn) {
-      if (err.status === 401) { api.store.clear(); location.href = 'auth.html?next=admin.html'; return; }
-      if (err.status === 403) { panel().innerHTML = '<div class="alert alert--error">Admin access required (403).</div>'; return; }
-      panel().innerHTML = errBox(err.message || 'Request failed.', true);
-      var r = document.getElementById('retry'); if (r && retryFn) r.addEventListener('click', retryFn);
-    }
-    function statusPill(s) { return '<span class="status-pill status--' + String(s || '').toLowerCase() + '">' + UI.esc(s || '') + '</span>'; }
-
-    setTab(active);
-
-    /* ---------------- Overview ---------------- */
-    function renderOverview() {
-      panel().innerHTML = skeleton();
-      api.admin.stats().then(function (s) {
-        s = s || {};
-        var recent = (s.recentOrders || []).map(function (o) {
-          var cust = o.user ? (o.user.firstName || o.user.email || '') : '—';
-          return '<tr><td><strong>' + UI.esc(o.orderNumber || '') + '</strong></td><td>' + UI.esc(cust) + '</td><td>' + statusPill(o.status) + '</td><td>' + UI.money(o.totalAmount || 0) + '</td></tr>';
-        }).join('');
-        panel().innerHTML =
-          '<div class="stat-grid">' +
-            stat('Revenue', UI.money(s.totalRevenue || 0)) +
-            stat('Orders', s.totalOrders || 0) +
-            stat('Products', s.totalProducts || 0) +
-            stat('Customers', s.totalUsers || 0) +
-          '</div>' +
-          '<h3 style="margin-top:2rem">Recent orders</h3>' +
-          (recent ? '<div class="table-wrap"><table class="table"><thead><tr><th>Order</th><th>Customer</th><th>Status</th><th>Total</th></tr></thead><tbody>' + recent + '</tbody></table></div>' : '<p class="section-note">No orders yet.</p>');
-      }).catch(function (err) { handleErr(err, renderOverview); });
-    }
-    function stat(label, value) { return '<div class="stat-card"><div class="stat-card__label">' + UI.esc(label) + '</div><div class="stat-card__value">' + UI.esc(String(value)) + '</div></div>'; }
-
-    /* ---------------- Orders ---------------- */
-    function renderOrders(page) {
-      panel().innerHTML = skeleton();
-      api.admin.orders({ page: page, limit: 12 }).then(function (res) {
-        var items = (res && res.items) || [];
-        var total = (res && res.total) || items.length;
-        if (!items.length) { panel().innerHTML = '<h2 style="margin-top:0">Orders</h2><p class="section-note">No orders yet.</p>'; return; }
-        var rows = items.map(function (o) {
-          var cust = o.user ? (o.user.firstName || o.user.email || '') : '—';
-          var opts = STATUSES.map(function (s) { return '<option value="' + s + '"' + (s === o.status ? ' selected' : '') + '>' + s + '</option>'; }).join('');
-          return '<tr><td><strong>' + UI.esc(o.orderNumber) + '</strong><br><span class="section-note">' + new Date(o.createdAt).toLocaleDateString() + '</span></td>' +
-            '<td>' + UI.esc(cust) + '</td><td>' + statusPill(o.paymentStatus) + '</td><td>' + UI.money(o.totalAmount) + '</td>' +
-            '<td><select class="select" data-status="' + UI.esc(o.id) + '" style="min-width:9rem">' + opts + '</select></td></tr>';
-        }).join('');
-        var totalPages = Math.max(1, Math.ceil(total / 12));
-        panel().innerHTML = '<h2 style="margin-top:0">Orders</h2><div class="table-wrap"><table class="table"><thead><tr><th>Order</th><th>Customer</th><th>Payment</th><th>Total</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-          (totalPages > 1 ? '<div class="pagination"><button id="p-prev"' + (page <= 1 ? ' disabled' : '') + '>Prev</button><span class="pagination__status">Page ' + page + ' of ' + totalPages + '</span><button id="p-next"' + (page >= totalPages ? ' disabled' : '') + '>Next</button></div>' : '');
-        var prev = document.getElementById('p-prev'), next = document.getElementById('p-next');
-        if (prev) prev.addEventListener('click', function () { if (page > 1) renderOrders(page - 1); });
-        if (next) next.addEventListener('click', function () { if (page < totalPages) renderOrders(page + 1); });
-        Array.prototype.forEach.call(panel().querySelectorAll('[data-status]'), function (sel) {
-          sel.addEventListener('change', function () {
-            var id = sel.getAttribute('data-status');
-            sel.disabled = true;
-            api.admin.updateOrderStatus(id, { status: sel.value }).then(function () { UI.toast('Status updated'); })
-              .catch(function (err) { UI.toast(err.message || 'Could not update'); })
-              .then(function () { sel.disabled = false; });
-          });
-        });
-      }).catch(function (err) { handleErr(err, function () { renderOrders(page); }); });
-    }
-
-    /* ---------------- Products ---------------- */
-    function renderProducts(page) {
-      panel().innerHTML = skeleton();
-      Promise.all([api.products.list({ page: page, limit: 12 }), api.categories.list()]).then(function (res) {
-        var data = res[0] || {}, cats = res[1] || [];
-        var items = data.items || [];
-        var total = (data.meta && data.meta.total) || items.length;
-        var catOptions = '<option value="">— No category —</option>' + cats.map(function (c) { return '<option value="' + UI.esc(c.id) + '">' + UI.esc(c.name) + '</option>'; }).join('');
-
-        var rows = items.map(function (p) {
-          return '<tr><td><strong>' + UI.esc(p.name) + '</strong><br><span class="section-note">' + UI.esc(p.sku) + '</span></td>' +
-            '<td>' + UI.money(p.price) + '</td><td>' + UI.esc(p.category ? p.category.name : '—') + '</td>' +
-            '<td>' + (p.isFeatured ? '<span class="badge badge--gold">Featured</span>' : '—') + '</td>' +
-            '<td><div class="row-actions"><button class="btn btn--sm btn--ghost" data-feature="' + UI.esc(p.id) + '" data-featured="' + (p.isFeatured ? '1' : '0') + '">' + (p.isFeatured ? 'Unfeature' : 'Feature') + '</button>' +
-            '<button class="btn btn--sm btn--ghost" data-del="' + UI.esc(p.id) + '" style="color:#8a2b2b">Delete</button></div></td></tr>';
-        }).join('');
-
-        var totalPages = Math.max(1, Math.ceil(total / 12));
-        panel().innerHTML = '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem"><h2 style="margin:0">Products</h2><button class="btn btn--ghost btn--sm" id="new-prod">+ New product</button></div>' +
-          '<p class="section-note" style="margin:.5rem 0 1rem">Listing shows active products. Creating a product requires a valid image URL and at least one variant (backend validation).</p>' +
-          (items.length ? '<div class="table-wrap"><table class="table"><thead><tr><th>Product</th><th>Price</th><th>Category</th><th>Featured</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="section-note">No products yet.</p>') +
-          (totalPages > 1 ? '<div class="pagination"><button id="pr-prev"' + (page <= 1 ? ' disabled' : '') + '>Prev</button><span class="pagination__status">Page ' + page + ' of ' + totalPages + '</span><button id="pr-next"' + (page >= totalPages ? ' disabled' : '') + '>Next</button></div>' : '') +
-          '<div id="prod-form-wrap"></div>';
-
-        var prev = document.getElementById('pr-prev'), next = document.getElementById('pr-next');
-        if (prev) prev.addEventListener('click', function () { if (page > 1) renderProducts(page - 1); });
-        if (next) next.addEventListener('click', function () { if (page < totalPages) renderProducts(page + 1); });
-        Array.prototype.forEach.call(panel().querySelectorAll('[data-feature]'), function (b) {
-          b.addEventListener('click', function () {
-            var featured = b.getAttribute('data-featured') === '1';
-            api.admin.products.update(b.getAttribute('data-feature'), { isFeatured: !featured })
-              .then(function () { UI.toast('Updated'); renderProducts(page); })
-              .catch(function (err) { UI.toast(err.message || 'Could not update'); });
-          });
-        });
-        Array.prototype.forEach.call(panel().querySelectorAll('[data-del]'), function (b) {
-          b.addEventListener('click', function () {
-            if (!confirm('Delete this product?')) return;
-            api.admin.products.remove(b.getAttribute('data-del')).then(function () { UI.toast('Product deleted'); renderProducts(page); }).catch(function (err) { UI.toast(err.message || 'Could not delete'); });
-          });
-        });
-        document.getElementById('new-prod').addEventListener('click', function () { showProductForm(catOptions, page); });
-      }).catch(function (err) { handleErr(err, function () { renderProducts(page); }); });
-    }
-
-    function showProductForm(catOptions, page) {
-      var w = document.getElementById('prod-form-wrap');
-      w.innerHTML = '<form id="prod-form" class="form-grid" style="margin-top:1.5rem;max-width:820px">' +
-        '<div class="field field--full"><label for="pp-name">Name</label><input class="input" id="pp-name" required /></div>' +
-        '<div class="field field--full"><label for="pp-desc">Description (min 10 chars)</label><textarea class="textarea" id="pp-desc" rows="3" required></textarea></div>' +
-        '<div class="field"><label for="pp-price">Price</label><input class="input" id="pp-price" type="number" min="0.01" step="0.01" required /></div>' +
-        '<div class="field"><label for="pp-sku">SKU</label><input class="input" id="pp-sku" required /></div>' +
-        '<div class="field"><label for="pp-cat">Category</label><select class="select" id="pp-cat">' + catOptions + '</select></div>' +
-        '<div class="field"><label for="pp-brand">Brand</label><input class="input" id="pp-brand" value="COSMAN" /></div>' +
-        '<div class="field field--full"><label for="pp-main">Main image URL</label><input class="input" id="pp-main" placeholder="https://…" required /></div>' +
-        '<div class="field field--full"><label for="pp-extra">Additional image URL</label><input class="input" id="pp-extra" placeholder="https://…" /><span class="field-hint">If blank, the main image is used.</span></div>' +
-        '<div class="field"><label for="pp-size">Variant size</label><input class="input" id="pp-size" placeholder="42" required /></div>' +
-        '<div class="field"><label for="pp-color">Variant colour</label><input class="input" id="pp-color" placeholder="Noir" required /></div>' +
-        '<div class="field"><label for="pp-colorhex">Colour hex</label><input class="input" id="pp-colorhex" value="#0A0A0A" /></div>' +
-        '<div class="field"><label for="pp-vsku">Variant SKU</label><input class="input" id="pp-vsku" required /></div>' +
-        '<div class="field"><label for="pp-stock">Stock</label><input class="input" id="pp-stock" type="number" min="0" step="1" value="0" required /></div>' +
-        '<div class="field field--full"><label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" id="pp-featured" /> Featured</label></div>' +
-        '<div class="field field--full"><div class="row-actions"><button class="btn btn--gold" type="submit">Create product</button><button class="btn btn--ghost" type="button" id="pp-cancel">Cancel</button></div></div>' +
-        '</form>';
-      document.getElementById('pp-cancel').addEventListener('click', function () { w.innerHTML = ''; });
-      document.getElementById('prod-form').addEventListener('submit', function (e) {
-        e.preventDefault();
-        var mainImage = document.getElementById('pp-main').value.trim();
-        var extra = document.getElementById('pp-extra').value.trim();
-        var payload = {
-          name: document.getElementById('pp-name').value.trim(),
-          description: document.getElementById('pp-desc').value.trim(),
-          price: parseFloat(document.getElementById('pp-price').value),
-          sku: document.getElementById('pp-sku').value.trim(),
-          categoryId: document.getElementById('pp-cat').value || null,
-          brand: document.getElementById('pp-brand').value.trim() || 'COSMAN',
-          mainImage: mainImage,
-          images: [extra || mainImage],
-          tags: [],
-          isFeatured: document.getElementById('pp-featured').checked,
-          isActive: true,
-          collections: [],
-          variants: [{
-            size: document.getElementById('pp-size').value.trim(),
-            color: document.getElementById('pp-color').value.trim(),
-            colorHex: document.getElementById('pp-colorhex').value.trim() || '#0A0A0A',
-            sku: document.getElementById('pp-vsku').value.trim(),
-            stock: parseInt(document.getElementById('pp-stock').value, 10) || 0
-          }]
-        };
-        var btn = this.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = 'Creating…';
-        api.admin.products.create(payload).then(function () { UI.toast('Product created'); renderProducts(page); })
-          .catch(function (err) {
-            btn.disabled = false; btn.textContent = 'Create product';
-            var detail = err.details && err.details.length ? ' (' + err.details.map(function (d) { return d.field + ': ' + d.message; }).join('; ') + ')' : '';
-            UI.toast((err.message || 'Could not create product') + detail);
-          });
-      });
-    }
-
-    /* ---------------- Categories ---------------- */
-    function renderCategories() {
-      panel().innerHTML = skeleton();
-      api.categories.list().then(function (cats) {
-        cats = cats || [];
-        var rows = cats.map(function (c) {
-          return '<tr><td><strong>' + UI.esc(c.name) + '</strong></td><td>' + UI.esc(c.slug) + '</td><td>' + UI.esc(c.description || '—') + '</td>' +
-            '<td><button class="btn btn--sm btn--ghost" data-cdel="' + UI.esc(c.id) + '" style="color:#8a2b2b">Delete</button></td></tr>';
-        }).join('');
-        panel().innerHTML = '<h2 style="margin-top:0">Categories</h2>' +
-          '<form id="cat-form" class="form-grid" style="max-width:640px;margin-bottom:1.5rem">' +
-            '<div class="field"><label for="cat-name">Name</label><input class="input" id="cat-name" required /></div>' +
-            '<div class="field"><label for="cat-desc">Description</label><input class="input" id="cat-desc" /></div>' +
-            '<div class="field field--full"><button class="btn btn--dark" type="submit">Add category</button></div>' +
-          '</form>' +
-          (cats.length ? '<div class="table-wrap"><table class="table"><thead><tr><th>Name</th><th>Slug</th><th>Description</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<p class="section-note">No categories yet.</p>');
-        document.getElementById('cat-form').addEventListener('submit', function (e) {
-          e.preventDefault();
-          var payload = { name: document.getElementById('cat-name').value.trim() };
-          var desc = document.getElementById('cat-desc').value.trim(); if (desc) payload.description = desc;
-          var btn = this.querySelector('button[type="submit"]'); btn.disabled = true; btn.textContent = 'Adding…';
-          api.admin.categories.create(payload).then(function () { UI.toast('Category added'); renderCategories(); })
-            .catch(function (err) { btn.disabled = false; btn.textContent = 'Add category'; UI.toast(err.message || 'Could not add category'); });
-        });
-        Array.prototype.forEach.call(panel().querySelectorAll('[data-cdel]'), function (b) {
-          b.addEventListener('click', function () {
-            if (!confirm('Delete this category?')) return;
-            api.admin.categories.remove(b.getAttribute('data-cdel')).then(function () { UI.toast('Category deleted'); renderCategories(); }).catch(function (err) { UI.toast(err.message || 'Could not delete'); });
-          });
-        });
-      }).catch(function (err) { handleErr(err, renderCategories); });
-    }
-
-    /* ---------------- Users ---------------- */
-    function renderUsers(page) {
-      panel().innerHTML = skeleton();
-      api.admin.users({ page: page, limit: 12 }).then(function (res) {
-        var items = (res && res.items) || [];
-        var total = (res && res.total) || items.length;
-        if (!items.length) { panel().innerHTML = '<h2 style="margin-top:0">Users</h2><p class="section-note">No users found.</p>'; return; }
-        var rows = items.map(function (u) {
-          var opts = ROLES.map(function (r) { return '<option value="' + r + '"' + (r === u.role ? ' selected' : '') + '>' + r + '</option>'; }).join('');
-          return '<tr><td><strong>' + UI.esc([u.firstName, u.lastName].filter(Boolean).join(' ') || '—') + '</strong><br><span class="section-note">' + UI.esc(u.email) + '</span></td>' +
-            '<td>' + (u.isEmailVerified ? '✓' : '—') + '</td><td>' + new Date(u.createdAt).toLocaleDateString() + '</td>' +
-            '<td><select class="select" data-role="' + UI.esc(u.id) + '" style="min-width:9rem">' + opts + '</select></td></tr>';
-        }).join('');
-        var totalPages = Math.max(1, Math.ceil(total / 12));
-        panel().innerHTML = '<h2 style="margin-top:0">Users</h2><div class="table-wrap"><table class="table"><thead><tr><th>User</th><th>Verified</th><th>Joined</th><th>Role</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-          (totalPages > 1 ? '<div class="pagination"><button id="u-prev"' + (page <= 1 ? ' disabled' : '') + '>Prev</button><span class="pagination__status">Page ' + page + ' of ' + totalPages + '</span><button id="u-next"' + (page >= totalPages ? ' disabled' : '') + '>Next</button></div>' : '');
-        var prev = document.getElementById('u-prev'), next = document.getElementById('u-next');
-        if (prev) prev.addEventListener('click', function () { if (page > 1) renderUsers(page - 1); });
-        if (next) next.addEventListener('click', function () { if (page < totalPages) renderUsers(page + 1); });
-        Array.prototype.forEach.call(panel().querySelectorAll('[data-role]'), function (sel) {
-          sel.addEventListener('change', function () {
-            var id = sel.getAttribute('data-role');
-            sel.disabled = true;
-            api.admin.setUserRole(id, sel.value).then(function () { UI.toast('Role updated'); })
-              .catch(function (err) { UI.toast(err.message || 'Could not update role'); })
-              .then(function () { sel.disabled = false; });
-          });
-        });
-      }).catch(function (err) { handleErr(err, function () { renderUsers(page); }); });
-    }
-  })();
-  </script>
+  <script src="assets/js/admin.js"></script>
 </body>
 </html>

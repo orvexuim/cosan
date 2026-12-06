@@ -65,7 +65,7 @@ export const createProductSchema = z.object({
   categoryId: z.string().uuid('Category ID must be a valid UUID').optional().nullable(),
   brand: z.string().optional().default('COSMAN'),
   mainImage: z.string().url('Main image must be a valid URL'),
-  images: z.array(z.string().url('Each image must be a valid URL')).nonempty('At least one additional image is required'),
+  images: z.array(z.string().url('Each image must be a valid URL')).default([]),
   tags: z.array(z.string()).optional().default([]),
   isFeatured: z.boolean().optional().default(false),
   isActive: z.boolean().optional().default(true),

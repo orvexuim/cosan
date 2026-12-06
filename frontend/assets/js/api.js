@@ -92,6 +92,25 @@
     return data;
   }
 
+  function uploadRequest(path, files, onProgress) {
+    return new Promise(function (resolve, reject) {
+      var fd = new FormData();
+      Array.prototype.forEach.call(files, function (f) { fd.append('images', f); });
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', BASE + path, true);
+      if (store.token) xhr.setRequestHeader('Authorization', 'Bearer ' + store.token);
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.upload.onprogress = function (e) { if (onProgress && e.lengthComputable) onProgress(Math.round((e.loaded / e.total) * 100)); };
+      xhr.onload = function () {
+        var body = null; try { body = JSON.parse(xhr.responseText); } catch (e) {}
+        if (xhr.status >= 200 && xhr.status < 300) resolve(body && body.data ? body.data : body);
+        else reject(new ApiError((body && body.message) || 'Upload failed', xhr.status, body));
+      };
+      xhr.onerror = function () { reject(new ApiError('Network error during upload', 0)); };
+      xhr.send(fd);
+    });
+  }
+
   var api = {
     config: { origin: ORIGIN, base: BASE },
     store: store,
@@ -167,13 +186,34 @@
       paypalCapture: function (orderId, paypalOrderId) { return request('POST', '/payments/paypal/capture', { body: { orderId: orderId, paypalOrderId: paypalOrderId } }); }
     },
 
+    uploads: {
+      images: function (files, onProgress) { return uploadRequest('/uploads/images', files, onProgress); },
+      remove: function (payload) { return request('DELETE', '/uploads/images', { body: payload }); }
+    },
+
     admin: {
-      stats: function () { return request('GET', '/admin/dashboard/stats'); },
+      stats: function (q) { return request('GET', '/admin/dashboard/stats', { query: q }); },
       users: function (query) { return request('GET', '/admin/users', { query: query }); },
       setUserRole: function (id, role) { return request('PUT', '/admin/users/' + encodeURIComponent(id) + '/role', { body: { role: role } }); },
+      setUserActive: function (id, isActive) { return request('PATCH', '/admin/users/' + encodeURIComponent(id) + '/active', { body: { isActive: isActive } }); },
+      user: function (id) { return request('GET', '/admin/users/' + encodeURIComponent(id)); },
+      customers: { list: function (q) { return request('GET', '/admin/customers', { query: q }); } },
+      analytics: {
+        sales: function (q) { return request('GET', '/admin/analytics/sales', { query: q }); },
+        topProducts: function (q) { return request('GET', '/admin/analytics/top-products', { query: q }); },
+        topCustomers: function (q) { return request('GET', '/admin/analytics/top-customers', { query: q }); },
+        orderStats: function (q) { return request('GET', '/admin/analytics/order-stats', { query: q }); }
+      },
+      coupons: {
+        list: function () { return request('GET', '/coupons'); },
+        create: function (p) { return request('POST', '/coupons', { body: p }); },
+        update: function (id, p) { return request('PUT', '/coupons/' + encodeURIComponent(id), { body: p }); },
+        remove: function (id) { return request('DELETE', '/coupons/' + encodeURIComponent(id)); }
+      },
       orders: function (query) { return request('GET', '/orders/all', { query: query }); },
       updateOrderStatus: function (id, payload) { return request('PUT', '/orders/' + encodeURIComponent(id) + '/status', { body: payload }); },
       products: {
+        list: function (q) { return request('GET', '/admin/products', { query: q }); },
         create: function (payload) { return request('POST', '/products', { body: payload }); },
         update: function (id, payload) { return request('PUT', '/products/' + encodeURIComponent(id), { body: payload }); },
         remove: function (id) { return request('DELETE', '/products/' + encodeURIComponent(id)); }
